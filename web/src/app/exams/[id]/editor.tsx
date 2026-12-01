@@ -703,7 +703,7 @@ export function SettingsForm({
                 [
                   ["fullscreenRequired", "Keep the exam in fullscreen", "The questions are hidden until they go back to fullscreen."],
                   ["blockCopyPaste", "Block copy, paste and right-click", "So questions cannot be pasted into a search or a chatbot."],
-                  ["recordScreen", "Record their screen", "They share their whole screen before starting, and you can watch it beside each warning. Needs a computer with Chrome, Edge or Firefox."],
+                  ["recordScreen", "Record their screen", "They share their whole screen before starting, and you can watch it beside each warning. On a computer with Chrome, Edge or Firefox. Phones and tablets cannot share a screen, so students on them sit without a recording, and you can see which."],
                   ["detectExtensions", "Flag browser extensions that change the page", "Shown to you, never counted as a warning."],
                   ["honeypot", "Add a hidden trap field", "Invisible to students; only an auto-fill tool or a bot would fill it in."],
                 ] as const

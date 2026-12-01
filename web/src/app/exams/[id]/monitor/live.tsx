@@ -479,7 +479,8 @@ export function LiveMonitor({
               asked={askedCount}
               maxStrikes={maxStrikes}
               now={now}
-              recorded={recordsScreens || recordedSessions.includes(chosen.id)}
+              recorded={recordedSessions.includes(chosen.id)}
+              expectsRecording={recordsScreens}
               onClose={() => setSelected(null)}
             />
           ) : (
@@ -631,6 +632,7 @@ function StudentPanel({
   maxStrikes,
   now,
   recorded,
+  expectsRecording,
   onClose,
 }: {
   examId: string;
@@ -645,6 +647,8 @@ function StudentPanel({
   now: number | null;
   /** There is (or will be) a screen recording to watch for this sitting. */
   recorded: boolean;
+  /** The exam records screens, so a sitting without one is worth saying so. */
+  expectsRecording: boolean;
   onClose: () => void;
 }) {
   const [state, submit, pending] = useActionState<MonitorState, FormData>(forceSubmit, {});
@@ -722,6 +726,15 @@ function StudentPanel({
             <PlayCircle className="mr-1.5 h-4 w-4" aria-hidden />
             Recording
           </Link>
+        ) : expectsRecording ? (
+          // The exam records screens, but this sitting has none: almost always
+          // a phone or tablet, which cannot share a screen and so sits without.
+          <span
+            title="Nothing had been recorded when this page loaded. Phones and tablets cannot share their screen, so they sit without a recording. Reload to check again."
+            className="inline-flex h-9.5 flex-1 items-center justify-center rounded-[10px] border border-dashed border-gray-300 px-3 text-[13px] font-medium whitespace-nowrap text-gray-500"
+          >
+            No recording (phone?)
+          </span>
         ) : null}
       </div>
 

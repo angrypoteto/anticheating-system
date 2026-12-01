@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 
-import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import {
+  useActionState,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createClient } from "@/lib/supabase/client";
 import { createDepartureTracker, type FlagType } from "@/lib/departure";
 import { ShieldMark } from "@/components/auth-shell";
@@ -10,6 +18,7 @@ import type { LockdownConfig, TimerConfig } from "@/lib/exam-config";
 import { explainSubmission, type SubmitReason } from "@/lib/submission";
 import { gradeDemo } from "@/app/exams/[id]/demo/actions";
 import { ScreenRecorder, describeShareProblem } from "@/lib/screen-recorder";
+import { canGoFullscreen, canRecordScreen } from "@/lib/device";
 import { describeSignature, scanForExtensions, watchForExtensions } from "@/lib/extension-watch";
 import { submitExam, type SubmitState } from "./actions";
 
@@ -22,6 +31,9 @@ export type RunnerQuestion = {
 
 
 const AUTOSAVE_MS = 700;
+
+/** The device's abilities do not change while the page is open. */
+const NO_SUBSCRIPTION = () => () => {};
 
 export function ExamRunner({
   sessionId,
@@ -50,6 +62,30 @@ export function ExamRunner({
    */
   demo?: { examId: string };
 }) {
+  // What this device can do. A phone cannot share its screen, and an iPhone
+  // cannot go fullscreen; an exam that asked for either could not even start on
+  // one. `rules` is the exam's lockdown with those two switched off where the
+  // device cannot honour them, and is what the rest of this component obeys.
+  // Everything else (leaving the page, copy and paste, the hidden field,
+  // extensions) applies exactly as set. Read with useSyncExternalStore so the
+  // server render (which cannot know the device) assumes a computer and the
+  // browser corrects it on the first render there.
+  const abilities = useSyncExternalStore(
+    NO_SUBSCRIPTION,
+    () => `${canRecordScreen() ? 1 : 0}${canGoFullscreen() ? 1 : 0}`,
+    () => "11",
+  );
+  const recordingSkipped = lockdown.recordScreen && abilities[0] === "0";
+  const fullscreenSkipped = lockdown.fullscreenRequired && abilities[1] === "0";
+  const rules = useMemo<LockdownConfig>(
+    () => ({
+      ...lockdown,
+      recordScreen: lockdown.recordScreen && !recordingSkipped,
+      fullscreenRequired: lockdown.fullscreenRequired && !fullscreenSkipped,
+    }),
+    [lockdown, recordingSkipped, fullscreenSkipped],
+  );
+
   const [started, setStarted] = useState(false);
   /**
    * The review pass, shown once every question has been seen.
@@ -135,12 +171,12 @@ export function ExamRunner({
   // they are back. Leaving used to cost one warning and then buy an unwatched
   // window over the questions for the rest of the exam — worth a great deal
   // more than the warning cost.
-  const shareMissing = lockdown.recordScreen && !sharing;
+  const shareMissing = rules.recordScreen && !sharing;
   const paused =
     started &&
     !done &&
     !superseded &&
-    ((lockdown.fullscreenRequired && !fullscreen) || shareMissing);
+    ((rules.fullscreenRequired && !fullscreen) || shareMissing);
   const pausedRef = useRef(false);
   useEffect(() => {
     pausedRef.current = paused;
@@ -463,7 +499,7 @@ export function ExamRunner({
     const onFullscreenChange = () => {
       const inside = Boolean(document.fullscreenElement);
       setFullscreen(inside);
-      if (!lockdown.fullscreenRequired) return;
+      if (!rules.fullscreenRequired) return;
       if (!inside) noteDeparture("FULLSCREEN_EXIT");
       else noteReturn();
     };
@@ -512,7 +548,7 @@ export function ExamRunner({
     superseded,
     tracker,
     beaconFlag,
-    lockdown.fullscreenRequired,
+    rules.fullscreenRequired,
     lockdown.blockCopyPaste,
     noteDeparture,
     noteReturn,
@@ -702,8 +738,8 @@ export function ExamRunner({
   useEffect(() => () => void recorderRef.current?.stop(), []);
 
   const startExam = async () => {
-    if (lockdown.recordScreen && !sharing) return;
-    if (lockdown.fullscreenRequired && !(await enterFullscreen())) return;
+    if (rules.recordScreen && !sharing) return;
+    if (rules.fullscreenRequired && !(await enterFullscreen())) return;
     setStarted(true);
   };
 
@@ -830,8 +866,8 @@ export function ExamRunner({
               itself when the time is up.
             </li>
           ) : null}
-          {lockdown.fullscreenRequired ? <li>Fullscreen is required.</li> : null}
-          {lockdown.recordScreen ? (
+          {rules.fullscreenRequired ? <li>Fullscreen is required.</li> : null}
+          {rules.recordScreen ? (
             <li>
               Your entire screen is recorded while you sit the exam. Your teacher
               can watch it beside any warnings.
@@ -853,6 +889,18 @@ export function ExamRunner({
             automatically.
           </li>
         </ul>
+        {recordingSkipped || fullscreenSkipped ? (
+          <div role="note" className="mt-4 rounded-[10px] border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
+            <p className="font-semibold">This device sits the exam a little differently</p>
+            <p className="mt-1 leading-relaxed text-teal-800">
+              {recordingSkipped
+                ? "Phones and tablets cannot share their screen, so this sitting will not be recorded, and your teacher will see that. "
+                : ""}
+              {fullscreenSkipped ? "It cannot go fullscreen, so the exam stays in the page. " : ""}
+              Leaving the exam or switching to another app still counts as a warning.
+            </p>
+          </div>
+        ) : null}
         {warning ? (
           <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
             {warning}
@@ -875,7 +923,7 @@ export function ExamRunner({
             {shareProblem}
           </p>
         ) : null}
-        {lockdown.recordScreen ? (
+        {rules.recordScreen ? (
           <div className="mt-6 flex flex-wrap items-center gap-3">
             {sharing ? (
               <span className="inline-flex items-center gap-1.5 text-sm font-medium text-green-700">
@@ -977,7 +1025,7 @@ export function ExamRunner({
           <span className="hidden text-[13px] text-gray-400 sm:inline" aria-live="polite">
             {saving ? "Saving…" : "Saved"}
           </span>
-          {lockdown.recordScreen && sharing ? (
+          {rules.recordScreen && sharing ? (
             <span className="hidden items-center gap-1.5 text-[13px] font-medium text-red-700 sm:inline-flex">
               <span aria-hidden className="h-2 w-2 rounded-full bg-red-600" />
               Recording screen
@@ -1348,7 +1396,7 @@ export function ExamRunner({
 
       <footer className="flex items-center justify-center gap-2 border-t border-gray-200 bg-white px-4 py-3 text-center text-[12.5px] text-gray-500 sm:px-8">
         <LockMark className="h-3.5 w-3.5 shrink-0" />
-        {lockdown.fullscreenRequired ? "Fullscreen is required. " : ""}
+        {rules.fullscreenRequired ? "Fullscreen is required. " : ""}
         Leaving this window is recorded
         {lockdown.blockCopyPaste ? ", and copy and paste are off." : "."}
       </footer>

@@ -231,8 +231,16 @@ start that flags are measured against. Teachers watch them from the monitor
 - **Cleanup.** Deleting an exam or an account removes its recordings. Nothing else
   expires them; to clear old ones, delete the `<session_id>/` folders in the bucket.
 - **Limits.** One screen is recorded. A second monitor, a phone, or another person in
-  the room is not seen. Phones and Safari on iPad cannot share a screen at all, so a
-  recorded exam must be sat on a computer.
+  the room is not seen.
+- **Phones and tablets.** They cannot share a screen (and an iPhone cannot go
+  fullscreen), so on one the exam skips those two and keeps every other safeguard:
+  leaving the page or switching apps is still a warning, copy and paste stay off, and
+  extensions and the hidden field are still watched. The student is told before they
+  start, and the monitor shows "No recording (phone?)" for that sitting. A device
+  counts as a phone when touch is its only pointer and nothing can hover, so
+  touch-screen laptops still record. A student who fakes this with developer tools
+  gets a sitting with no recording, which the teacher sees; browser-side lockdown was
+  never proof against developer tools.
 
 ## Known issues
 

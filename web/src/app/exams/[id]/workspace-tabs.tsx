@@ -46,7 +46,7 @@ export function ExamTabs({
     { id: "settings", label: "Settings", href: `/exams/${examId}?tab=settings` },
     { id: "students", label: "Students & schedule", href: `/exams/${examId}?tab=students` },
     { id: "live", label: "Live", href: `/exams/${examId}/monitor`, quiet: !monitorReady },
-    { id: "results", label: "Results", href: `/exams/${examId}/monitor#results`, quiet: !monitorReady },
+    { id: "results", label: "Results", href: `/exams/${examId}/monitor?view=results`, quiet: !monitorReady },
   ];
 
   return (

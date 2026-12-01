@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ExamBreadcrumb, ExamTabs } from "../workspace-tabs";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -60,13 +61,14 @@ export default async function MonitorPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ from?: string }>;
+  searchParams: Promise<{ view?: string }>;
 }) {
   const me = await requireRole("INSTRUCTOR", "ADMIN");
   const { id } = await params;
-  // Opened from the exam list, going "back" means the list — not the editor
-  // you never visited. The editor's own link says where it came from.
-  const { from } = await searchParams;
+  // Live and Results are two tabs of the same exam, served by this one page.
+  const view = (await searchParams).view === "results" ? "results" : "live";
+  // The breadcrumb leads back to the list and the tabs lead to the rest of
+  // the exam, so this page no longer needs to know where it was opened from.
   const supabase = await createClient();
 
   const { data: exam } = await supabase
@@ -181,6 +183,32 @@ export default async function MonitorPage({
     : [];
 
   const timer = parseTimer(exam.timer_config);
+  const lockdown = parseLockdown(exam.lockdown_config);
+
+  // Who this exam is for and has not opened it: the people let in by its link
+  // or named on its roster, plus everyone in the classes it goes to, minus
+  // anybody with a sitting. Rosters and enrolments are read under RLS; the
+  // names, as above, with the service role for exactly those people.
+  const [{ data: access }, { data: classRolls }] = await Promise.all([
+    supabase.from("exam_access").select("student_id").eq("exam_id", id),
+    useClasses && classIds.size
+      ? supabase.from("enrollments").select("student_id").in("section_id", [...classIds])
+      : Promise.resolve({ data: [] as { student_id: string }[] }),
+  ]);
+  const started = new Set(studentIds);
+  const waitingIds = [
+    ...new Set([...(access ?? []), ...(classRolls ?? [])].map((r) => r.student_id)),
+  ].filter((sid) => !started.has(sid));
+  const { data: waitingPeople } = waitingIds.length
+    ? await createAdminClient()
+        .from("users")
+        .select("id, email, full_name")
+        .in("id", waitingIds.slice(0, 500))
+        .eq("role", "STUDENT")
+    : { data: [] as { id: string; email: string; full_name: string | null }[] };
+  const notStarted = (waitingPeople ?? [])
+    .map((u) => ({ id: u.id, name: u.full_name || u.email }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   // Published is not open. The pill has to report the state a teacher would
   // act on, which is whether a student could start it this second.
@@ -210,31 +238,19 @@ export default async function MonitorPage({
   return (
     <ConsoleShell role={me.role as string} email={me.email}>
       <div className="space-y-6">
-        <div>
-          <Link
-            href={
-              from === "list"
-                ? me.role === "ADMIN"
-                  ? "/admin/exams"
-                  : "/teacher/exams"
-                : `/exams/${exam.id}`
-            }
-            className="text-[13px] text-gray-500 hover:text-gray-900"
-          >
-            {from === "list" ? "← Exams & quizzes" : "← Back to exam"}
-          </Link>
-        </div>
+        <ExamBreadcrumb
+          listHref={me.role === "ADMIN" ? "/admin/exams" : "/teacher/exams"}
+          title={exam.title}
+        />
 
-        <header className="flex flex-wrap items-start justify-between gap-6 border-b border-gray-200 pb-5">
+        <header className="flex flex-wrap items-start justify-between gap-6">
           <div className="min-w-0">
             {subject ? (
               <span className="mb-1.5 block text-[12.5px] font-medium text-accent">
                 {subject}
               </span>
             ) : null}
-            <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-gray-900">
-              {exam.title}
-            </h1>
+            <h1 className="text-[28px] leading-tight text-gray-900">{exam.title}</h1>
             <p className="mt-1.5 text-sm text-gray-500">
               {["Live monitoring and results", ...facts].join(", ")}
             </p>
@@ -261,33 +277,149 @@ export default async function MonitorPage({
           </div>
         </header>
 
-        <LiveMonitor
+        <ExamTabs
           examId={exam.id}
-          initialSessions={(sessions ?? []) as SessionRow[]}
-          initialFlags={(flags ?? []) as FlagRow[]}
-          studentNames={studentNames}
-          studentClasses={studentClasses}
-          classOptions={classOptions}
-          questionLabels={questionLabels}
-          initialProgress={progress}
-          askedCount={(questions ?? []).length}
-          recordsScreens={parseLockdown(exam.lockdown_config).recordScreen}
-          recordedSessions={[...new Set((recorded ?? []).map((r) => r.session_id))]}
+          current={view}
+          questionCount={(questions ?? []).length}
+          monitorReady
         />
 
-        <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-          <div className="border-b border-gray-100 px-6 py-5">
-            <h2 className="text-[17px] font-semibold tracking-tight text-gray-900">
-              How each question went
-            </h2>
-            <p className="mt-1.25 max-w-[64ch] text-[13px] text-gray-500">
-              Hardest first, by the share of people who answered it correctly. A
-              question nobody got is usually the question, not the class.
-            </p>
-          </div>
-          <PerQuestion examId={exam.id} />
-        </section>
+        {view === "live" ? (
+          <LiveMonitor
+            examId={exam.id}
+            initialSessions={(sessions ?? []) as SessionRow[]}
+            initialFlags={(flags ?? []) as FlagRow[]}
+            studentNames={studentNames}
+            studentClasses={studentClasses}
+            classOptions={classOptions}
+            questionLabels={questionLabels}
+            initialProgress={progress}
+            askedCount={(questions ?? []).length}
+            maxStrikes={lockdown.maxStrikes}
+            notStarted={notStarted}
+            recordsScreens={lockdown.recordScreen}
+            recordedSessions={[...new Set((recorded ?? []).map((r) => r.session_id))]}
+          />
+        ) : (
+          <>
+            <Results
+              examId={exam.id}
+              sessions={(sessions ?? []) as SessionRow[]}
+              studentNames={studentNames}
+              waiting={notStarted.length}
+            />
+            <section className="overflow-hidden rounded-[14px] border border-gray-200 bg-white">
+              <div className="border-b border-gray-100 px-6 py-5">
+                <h2 className="text-[18px] text-gray-900">How each question went</h2>
+                <p className="mt-1.25 max-w-[64ch] text-[13px] text-gray-500">
+                  Hardest first, by the share of people who answered it correctly. A
+                  question nobody got is usually the question, not the class.
+                </p>
+              </div>
+              <PerQuestion examId={exam.id} />
+            </section>
+          </>
+        )}
       </div>
     </ConsoleShell>
+  );
+}
+
+const ENDED: Record<string, string> = {
+  SUBMITTED: "Handed in",
+  AUTO_SUBMITTED: "Handed in automatically",
+};
+
+/**
+ * The Results tab: how the class did, then every handed-in paper by score.
+ *
+ * Scores are the recorded ones, which already carry any marks a teacher has
+ * changed. Papers still being sat are counted but not ranked: a half-finished
+ * score next to finished ones reads as a result it is not.
+ */
+function Results({
+  examId,
+  sessions,
+  studentNames,
+  waiting,
+}: {
+  examId: string;
+  sessions: SessionRow[];
+  studentNames: Record<string, string>;
+  waiting: number;
+}) {
+  const done = sessions
+    .filter((s) => s.status !== "IN_PROGRESS" && s.score != null)
+    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  const sitting = sessions.filter((s) => s.status === "IN_PROGRESS").length;
+  const scores = done.map((s) => s.score ?? 0);
+  const average = scores.length
+    ? Math.round((scores.reduce((n, x) => n + x, 0) / scores.length) * 100) / 100
+    : null;
+
+  const figures = [
+    { label: "Handed in", value: String(done.length) },
+    { label: "Average", value: average == null ? "—" : `${average}%` },
+    { label: "Highest", value: scores.length ? `${Math.max(...scores)}%` : "—" },
+    { label: "Lowest", value: scores.length ? `${Math.min(...scores)}%` : "—" },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <section
+        aria-label="Summary"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-[14px] border border-gray-200 bg-gray-200 sm:grid-cols-4"
+      >
+        {figures.map((f) => (
+          <div key={f.label} className="bg-white px-5 py-4">
+            <p className="text-[26px] font-semibold tabular-nums text-gray-900">{f.value}</p>
+            <p className="text-[13px] text-gray-500">{f.label}</p>
+          </div>
+        ))}
+      </section>
+
+      <section className="overflow-hidden rounded-[14px] border border-gray-200 bg-white">
+        <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-gray-100 px-6 py-4">
+          <h2 className="text-[18px] text-gray-900">Scores</h2>
+          <p className="text-[13px] text-gray-500">
+            {[
+              sitting ? `${sitting} still sitting it` : null,
+              waiting ? `${waiting} not started` : null,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </p>
+        </div>
+        {done.length ? (
+          <ol>
+            {done.map((s, i) => (
+              <li
+                key={s.id}
+                className="flex items-center gap-4 border-b border-gray-100 px-6 py-3 last:border-0"
+              >
+                <span className="w-6 text-right text-[13px] tabular-nums text-gray-400">{i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium text-gray-900">
+                    {studentNames[s.student_id] ?? s.student_id}
+                  </span>
+                  <span className="text-[12.5px] text-gray-500">{ENDED[s.status] ?? s.status}</span>
+                </span>
+                <span className="w-16 text-right text-[17px] font-semibold tabular-nums text-gray-900">
+                  {s.score}%
+                </span>
+                <Link
+                  href={`/exams/${examId}/monitor/${s.id}`}
+                  className="text-[13px] font-semibold text-teal-700 hover:text-teal-800"
+                >
+                  Answers
+                </Link>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="p-6 text-sm text-gray-500">No papers handed in yet.</p>
+        )}
+      </section>
+    </div>
   );
 }

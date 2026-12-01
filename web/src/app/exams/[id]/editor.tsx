@@ -10,6 +10,7 @@ import {
   type ActionState,
 } from "../actions";
 import type { LockdownConfig, TimerConfig } from "@/lib/exam-config";
+import { LEVELS, sameRules, type Protection } from "@/lib/protection";
 
 const field =
   "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-gray-900 focus:ring-3 focus:ring-gray-900/8";
@@ -216,8 +217,10 @@ export function QuestionEditor({
               return (
                 <li
                   key={i}
-                  className={`flex items-center gap-2.5 rounded-lg border py-1.5 pr-1.5 pl-3 transition ${
-                    right ? "border-green-300 bg-green-50" : "border-gray-200 bg-white"
+                  // The choice's text box draws no outline of its own, so the
+                  // whole row shows where the cursor is.
+                  className={`flex items-center gap-2.5 rounded-lg border py-1.5 pr-1.5 pl-3 transition focus-within:ring-3 focus-within:ring-teal-700/15 ${
+                    right ? "border-green-300 bg-green-50" : "border-gray-200 bg-white focus-within:border-teal-700"
                   }`}
                 >
                   <input
@@ -520,39 +523,8 @@ export function AddQuestion({ examId, first }: { examId: string; first?: boolean
 
 // ---------------------------------------------------------------- settings
 
-type Protection = Pick<
-  LockdownConfig,
-  "fullscreenRequired" | "blockCopyPaste" | "honeypot" | "recordScreen" | "detectExtensions" | "maxStrikes"
->;
-
-/**
- * Three levels a teacher can choose between without knowing what a honeypot
- * is. Each is only a set of the switches below; choosing one sets them, and
- * changing a switch by hand is "Custom". Nothing is lost by the shortcut.
- */
-const LEVELS: { id: string; name: string; says: string; rules: Protection }[] = [
-  {
-    id: "relaxed",
-    name: "Relaxed",
-    says: "For practice quizzes. Leaving the page is noted, but nothing is locked.",
-    rules: { fullscreenRequired: false, blockCopyPaste: false, honeypot: true, recordScreen: false, detectExtensions: false, maxStrikes: 5 },
-  },
-  {
-    id: "standard",
-    name: "Standard",
-    says: "Fullscreen, no copy and paste. Handed in after 3 warnings.",
-    rules: { fullscreenRequired: true, blockCopyPaste: true, honeypot: true, recordScreen: false, detectExtensions: true, maxStrikes: 3 },
-  },
-  {
-    id: "strict",
-    name: "Strict",
-    says: "Everything in Standard, plus a recording of their screen. Handed in after 2 warnings.",
-    rules: { fullscreenRequired: true, blockCopyPaste: true, honeypot: true, recordScreen: true, detectExtensions: true, maxStrikes: 2 },
-  },
-];
-
-const sameRules = (a: Protection, b: Protection) =>
-  (Object.keys(b) as (keyof Protection)[]).every((k) => a[k] === b[k]);
+// The levels live in @/lib/protection, shared with the one-click picker beside
+// the questions.
 
 export function SettingsForm({
   examId,

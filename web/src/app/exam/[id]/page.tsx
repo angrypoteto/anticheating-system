@@ -272,7 +272,7 @@ export default async function TakeExamPage({
 
           {/* The end of the experience, which is what it is remembered by. */}
           {said.blamed ? (
-            <div className="mt-5.5 rounded-xl border border-gray-200 bg-white px-6.5 py-6">
+            <div className="mt-5.5 rounded-[14px] border border-gray-200 bg-white px-6.5 py-6">
               <h2 className="text-xl font-semibold tracking-[-0.015em] text-gray-900">
                 If that was not what happened
               </h2>

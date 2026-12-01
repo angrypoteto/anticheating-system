@@ -166,7 +166,7 @@ export default async function AdminOverview() {
         slots={[
           {
             label: "Sitting now",
-            says: "Every student on a paper across the school, and the ones who have left the window.",
+            says: "Every student on a paper across every class, and the ones who have left the window.",
           },
           {
             label: "Open flags",
@@ -333,10 +333,22 @@ export default async function AdminOverview() {
         subtitle={`Everything sat, flagged and generated across ${
           settings?.institution_name ?? "Proctorly"
         }.`}
-        action={
-          <PrimaryAction href="/admin/exams/new">Generate exams &amp; quizzes</PrimaryAction>
-        }
+        // Making an exam is the sidebar's New exam button; what only an admin
+        // does, and does often, is bring people in.
+        action={<PrimaryAction href="/admin/accounts">Add people</PrimaryAction>}
       />
+
+      {useClasses && unassigned > 0 ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-amber-200 bg-amber-50 px-5 py-3.5">
+          <p className="min-w-0 flex-1 text-sm text-amber-900">
+            <strong className="font-semibold">
+              {unassigned} student{unassigned === 1 ? " is" : "s are"} not in a class yet.
+            </strong>{" "}
+            Exams set for a class will not reach them until they are placed.
+          </p>
+          <CardLink href="/admin/accounts">Place them</CardLink>
+        </div>
+      ) : null}
 
       <Stats>
         <Stat

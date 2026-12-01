@@ -11,9 +11,11 @@ import { classesEnabled } from "@/lib/settings";
 import {
   DEFAULT_LOCKDOWN,
   DEFAULT_TIMER,
+  parseLockdown,
   type LockdownConfig,
   type TimerConfig,
 } from "@/lib/exam-config";
+import { LEVELS } from "@/lib/protection";
 
 export type ActionState = { error?: string; success?: string };
 
@@ -193,6 +195,41 @@ export async function updateExamSettings(
 
   revalidatePath(`/exams/${examId}`);
   return { success: "Settings saved." };
+}
+
+/**
+ * One click on Relaxed, Standard or Strict beside the questions.
+ *
+ * Only the switches the level covers change; anything else in the stored
+ * lockdown config is kept. Written through the caller's own session, so the
+ * same row-level security as the Settings tab decides whether they may.
+ */
+export async function setProtectionLevel(
+  examId: string,
+  levelId: string,
+): Promise<ActionState> {
+  await requireRole("INSTRUCTOR", "ADMIN");
+
+  const level = LEVELS.find((l) => l.id === levelId);
+  if (!level) return { error: "Unknown protection level." };
+
+  const supabase = await createClient();
+  const { data: exam } = await supabase
+    .from("exams")
+    .select("lockdown_config")
+    .eq("id", examId)
+    .maybeSingle();
+  if (!exam) return { error: "Exam not found." };
+
+  const lockdown: LockdownConfig = { ...parseLockdown(exam.lockdown_config), ...level.rules };
+  const { error } = await supabase
+    .from("exams")
+    .update({ lockdown_config: lockdown })
+    .eq("id", examId);
+  if (error) return { error: error.message };
+
+  revalidatePath(`/exams/${examId}`);
+  return { success: `${level.name} protection is on.` };
 }
 
 export async function setExamStatus(

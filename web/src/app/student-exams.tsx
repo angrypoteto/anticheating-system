@@ -79,7 +79,7 @@ const duration = (m: number) => {
 /** The heading over a band of the page. Small, spaced, and not a title. */
 function Band({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="mb-3 text-[15px] font-semibold text-gray-900">
+    <h2 className="mb-3 text-[18px] text-gray-900">
       {children}
     </h2>
   );
@@ -139,7 +139,7 @@ export function StudentExams({ rows, error }: { rows: Row[]; error: string | nul
 
   if (!rows.length) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-gray-200 bg-white px-6 py-14 text-center">
+      <div className="flex flex-col items-center justify-center rounded-[14px] border border-gray-200 bg-white px-6 py-14 text-center">
         <svg className="mb-4 h-7 w-7 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5" aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
@@ -181,13 +181,13 @@ export function StudentExams({ rows, error }: { rows: Row[]; error: string | nul
               return (
                 <div
                   key={r.exam_id}
-                  className="flex flex-col gap-5 rounded-xl border-[1.5px] border-gray-900 bg-white px-5.5 py-5.5 sm:flex-row sm:items-center sm:justify-between sm:gap-7 sm:px-7 sm:py-6"
+                  className="flex flex-col gap-5 rounded-[14px] border-[1.5px] border-teal-700 bg-white shadow-[0_0_0_4px_var(--color-teal-50)] px-5.5 py-5.5 sm:flex-row sm:items-center sm:justify-between sm:gap-7 sm:px-7 sm:py-6"
                 >
                   <div className="min-w-0">
                     <span className="mb-1.5 block text-[12.5px] font-medium text-gray-500">
                       {[r.subject, r.teacher].filter(Boolean).join(", ")}
                     </span>
-                    <p className="text-[19px] leading-[1.3] font-semibold tracking-[-0.015em] text-gray-900 sm:text-[22px]">
+                    <p className="font-serif text-[21px] leading-[1.3] font-medium text-gray-900 sm:text-[24px]">
                       {r.title}
                     </p>
                     <p className="mt-2 text-sm text-gray-500">
@@ -202,7 +202,7 @@ export function StudentExams({ rows, error }: { rows: Row[]; error: string | nul
                   </div>
                   <Link
                     href={`/exam/${r.exam_id}`}
-                    className="inline-flex h-[46px] shrink-0 items-center justify-center rounded-lg bg-gray-900 px-6 text-[15px] font-medium text-white hover:bg-gray-700"
+                    className="inline-flex h-[46px] shrink-0 items-center justify-center rounded-[10px] bg-teal-700 px-6 text-[15px] font-semibold text-white hover:bg-teal-800"
                   >
                     {started ? "Resume exam" : "Start exam"}
                   </Link>
@@ -216,7 +216,7 @@ export function StudentExams({ rows, error }: { rows: Row[]; error: string | nul
       {waiting.length ? (
         <section className={open.length ? "mt-9.5" : ""}>
           <Band>Not open yet</Band>
-          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+          <div className="overflow-hidden rounded-[14px] border border-gray-200 bg-white">
             {waiting.map((r) => (
               <div
                 key={r.exam_id}
@@ -242,7 +242,7 @@ export function StudentExams({ rows, error }: { rows: Row[]; error: string | nul
       {sat.length ? (
         <section className={open.length || waiting.length ? "mt-9.5" : ""}>
           <Band>Your results</Band>
-          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+          <div className="overflow-hidden rounded-[14px] border border-gray-200 bg-white">
             {sat.map((r) => {
               const takenAt = r.submitted_at ?? r.started_at;
               const minutes =

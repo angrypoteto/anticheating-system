@@ -140,7 +140,7 @@ export async function createSection(
   const instructorId = String(formData.get("instructorId") ?? "");
 
   if (!subject) return { error: "Which subject is this class for?" };
-  if (!name) return { error: "Which section sits it? e.g. BSIT 4C" };
+  if (!name) return { error: "Which section sits it? e.g. Section A" };
   // A class may be created before anyone is staffed to it, so an instructor is
   // optional here and assigned later from the class list.
 

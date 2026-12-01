@@ -741,7 +741,7 @@ export function ExamRunner({
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="inline-flex h-[38px] items-center rounded-lg bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-700"
+            className="inline-flex h-[38px] items-center rounded-[10px] bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
           >
             Try it again
           </button>
@@ -887,7 +887,7 @@ export function ExamRunner({
                 type="button"
                 onClick={() => void shareScreen()}
                 disabled={picking}
-                className="inline-flex h-[38px] items-center rounded-lg bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+                className="inline-flex h-[38px] items-center rounded-[10px] bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
               >
                 {picking ? "Choose your screen…" : "Share your screen"}
               </button>
@@ -897,9 +897,9 @@ export function ExamRunner({
               onClick={startExam}
               disabled={!sharing}
               title={sharing ? undefined : "Share your screen first"}
-              className={`inline-flex h-[38px] items-center rounded-lg px-4 text-sm font-medium ${
+              className={`inline-flex h-[38px] items-center rounded-[10px] px-4 text-sm font-medium ${
                 sharing
-                  ? "bg-gray-900 text-white hover:bg-gray-700"
+                  ? "bg-teal-700 font-semibold text-white hover:bg-teal-800"
                   : "cursor-not-allowed border border-gray-200 bg-white text-gray-400"
               }`}
             >
@@ -910,7 +910,7 @@ export function ExamRunner({
           <button
             type="button"
             onClick={startExam}
-            className="mt-6 inline-flex h-[38px] items-center rounded-lg bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-700"
+            className="mt-6 inline-flex h-[38px] items-center rounded-[10px] bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
           >
             Start exam
           </button>
@@ -977,6 +977,12 @@ export function ExamRunner({
           <span className="hidden text-[13px] text-gray-400 sm:inline" aria-live="polite">
             {saving ? "Saving…" : "Saved"}
           </span>
+          {lockdown.recordScreen && sharing ? (
+            <span className="hidden items-center gap-1.5 text-[13px] font-medium text-red-700 sm:inline-flex">
+              <span aria-hidden className="h-2 w-2 rounded-full bg-red-600" />
+              Recording screen
+            </span>
+          ) : null}
           {strikes > 0 ? (
             <span className="inline-flex h-6.5 items-center gap-1.5 rounded-full bg-amber-50 px-2.5 text-[13px] font-semibold text-amber-800">
               <WarnMark className="h-3.5 w-3.5" />
@@ -1012,7 +1018,7 @@ export function ExamRunner({
       {/* Where they are, without a number to read. */}
       <div className="h-[3px] bg-gray-200">
         <div
-          className="h-full bg-gray-900 transition-[width] duration-500"
+          className="h-full bg-teal-700 transition-[width] duration-500"
           style={{ width: `${Math.max(2, through)}%` }}
         />
       </div>
@@ -1038,7 +1044,7 @@ export function ExamRunner({
                     aria-hidden
                     className={`flex h-10 items-center justify-center rounded-lg text-[13.5px] font-medium tabular-nums ${
                       current
-                        ? "bg-gray-900 text-white"
+                        ? "bg-teal-700 text-white"
                         : done
                           ? "bg-gray-100 text-gray-900"
                           : reachable
@@ -1057,7 +1063,7 @@ export function ExamRunner({
                 Answered
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-[3px] bg-gray-900" />
+                <span className="h-2.5 w-2.5 rounded-[3px] bg-teal-700" />
                 This one
               </span>
               {seen ? (
@@ -1085,7 +1091,7 @@ export function ExamRunner({
           {warning ? (
             <div
               role="alert"
-              className="mb-7 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3.5 dark:border-amber-800 dark:bg-amber-950"
+              className="mb-7 flex items-start gap-3 rounded-[14px] border border-amber-300 bg-amber-50 px-4 py-3.5 dark:border-amber-800 dark:bg-amber-950"
             >
               <WarnMark className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
               <p className="text-sm leading-relaxed text-amber-900 dark:text-amber-200">
@@ -1095,7 +1101,7 @@ export function ExamRunner({
           ) : null}
 
           {paused && shareMissing ? (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-8 text-center">
+            <div className="rounded-[14px] border border-amber-300 bg-amber-50 p-8 text-center">
               <h2 className="text-[22px] font-semibold tracking-[-0.015em] text-amber-900">
                 Screen sharing stopped, so your exam is paused
               </h2>
@@ -1113,13 +1119,13 @@ export function ExamRunner({
                 type="button"
                 onClick={() => void shareScreen()}
                 disabled={picking}
-                className="mt-6 h-[46px] rounded-lg bg-gray-900 px-6 text-[15px] font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+                className="mt-6 h-[46px] rounded-[10px] bg-teal-700 px-6 text-[15px] font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
               >
                 {picking ? "Choose your screen…" : "Share your screen again"}
               </button>
             </div>
           ) : paused ? (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-8 text-center">
+            <div className="rounded-[14px] border border-amber-300 bg-amber-50 p-8 text-center">
               <h2 className="text-[22px] font-semibold tracking-[-0.015em] text-amber-900">
                 Fullscreen ended, so your exam is paused
               </h2>
@@ -1131,7 +1137,7 @@ export function ExamRunner({
               <button
                 type="button"
                 onClick={() => void enterFullscreen()}
-                className="mt-6 h-[46px] rounded-lg bg-gray-900 px-6 text-[15px] font-medium text-white hover:bg-gray-700"
+                className="mt-6 h-[46px] rounded-[10px] bg-teal-700 px-6 text-[15px] font-semibold text-white hover:bg-teal-800"
               >
                 Return to fullscreen
               </button>
@@ -1155,7 +1161,7 @@ export function ExamRunner({
                   : "You have reached the end of the paper. Check anything you want to look at again, or submit it now."}
               </p>
 
-              <div className="mt-6.5 rounded-xl border border-gray-200 bg-white px-6 py-5.5">
+              <div className="mt-6.5 rounded-[14px] border border-gray-200 bg-white px-6 py-5.5">
                 <div className="mb-4 flex flex-wrap items-baseline justify-between gap-4">
                   <h3 className="text-sm font-semibold text-gray-900">Your paper</h3>
                   <div className="flex items-center gap-4 text-[12.5px] text-gray-500">
@@ -1212,7 +1218,7 @@ export function ExamRunner({
                         setReviewing(false);
                         setIndex(blanks[0]!);
                       }}
-                      className="inline-flex h-[46px] items-center gap-2.5 rounded-lg border border-gray-200 bg-white px-5 text-[15px] font-medium text-gray-900 hover:border-gray-400"
+                      className="inline-flex h-[46px] items-center gap-2.5 rounded-[10px] border border-gray-200 bg-white px-5 text-[15px] font-medium text-gray-900 hover:border-gray-400"
                     >
                       Answer question {blanks[0]! + 1}
                     </button>
@@ -1221,7 +1227,7 @@ export function ExamRunner({
                     type="button"
                     disabled={submitting}
                     onClick={() => finish("manual")}
-                    className="inline-flex h-[46px] items-center gap-2.5 rounded-lg bg-gray-900 px-5.5 text-[15px] font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+                    className="inline-flex h-[46px] items-center gap-2.5 rounded-[10px] bg-teal-700 px-5.5 text-[15px] font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
                   >
                     {submitting ? "Submitting…" : "Submit my paper"}
                     <TickMark className="h-4 w-4" />
@@ -1254,9 +1260,9 @@ export function ExamRunner({
                     return (
                       <label
                         key={choice}
-                        className={`flex min-h-15 cursor-pointer items-center gap-3.5 rounded-[10px] px-4.5 py-3 text-[15px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gray-900 sm:text-base ${
+                        className={`flex min-h-15 cursor-pointer items-center gap-3.5 rounded-[10px] px-4.5 py-3 text-[15px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-teal-700 sm:text-base ${
                           picked
-                            ? "border-[1.5px] border-gray-900 bg-teal-50 font-medium text-gray-900"
+                            ? "border-[1.5px] border-teal-700 bg-teal-50 font-medium text-gray-900"
                             : "border border-gray-200 bg-white text-gray-800 hover:border-gray-400"
                         }`}
                       >
@@ -1271,7 +1277,7 @@ export function ExamRunner({
                         <span
                           className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[13px] font-semibold ${
                             picked
-                              ? "bg-gray-900 text-white"
+                              ? "bg-teal-700 text-white"
                               : "border border-gray-200 bg-white text-gray-500"
                           }`}
                         >
@@ -1289,7 +1295,7 @@ export function ExamRunner({
                   onChange={(e) => onAnswer(question.id, e.target.value)}
                   autoComplete="off"
                   placeholder="Type your answer"
-                  className="mt-8 h-15 w-full rounded-[10px] border border-gray-200 bg-white px-4.5 text-base text-gray-900 outline-none focus:border-[1.5px] focus:border-gray-900"
+                  className="mt-8 h-15 w-full rounded-[10px] border border-gray-200 bg-white px-4.5 text-base text-gray-900 outline-none focus:border-[1.5px] focus:border-teal-700"
                 />
               )}
 
@@ -1322,7 +1328,7 @@ export function ExamRunner({
                   aria-disabled={!hasAnswer}
                   title={hasAnswer ? undefined : "Answer this question first"}
                   onClick={() => (seen ? setReviewing(true) : void advance())}
-                  className="inline-flex h-[46px] items-center gap-2.5 rounded-lg bg-gray-900 px-5.5 text-[15px] font-medium text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500 disabled:hover:bg-gray-200"
+                  className="inline-flex h-[46px] items-center gap-2.5 rounded-[10px] bg-teal-700 px-5.5 text-[15px] font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500 disabled:hover:bg-gray-200"
                 >
                   {seen ? "Back to review" : isLast ? "Review my paper" : "Next question"}
                 </button>
@@ -1437,7 +1443,7 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
         <h1 className="mb-6 border-b border-gray-200 pb-4 text-[22px] leading-tight font-semibold tracking-[-0.02em] text-gray-900 dark:border-gray-800 dark:text-gray-50">
           {title}
         </h1>
-        <div className="rounded-xl border border-gray-200 bg-white p-5">
+        <div className="rounded-[14px] border border-gray-200 bg-white p-5">
           {children}
         </div>
       </div>

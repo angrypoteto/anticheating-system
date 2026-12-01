@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { PROVIDER_PRESETS, presetFor } from "@/lib/ai/providers";
+import { PasswordInput } from "@/components/password-input";
 import {
   addKey,
   deleteKey,
@@ -16,7 +17,7 @@ const field =
   "mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 outline-none focus:border-gray-900 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100";
 const label = "block text-sm font-medium text-gray-700 dark:text-gray-300";
 const button =
-  "rounded-lg bg-gray-900 px-3 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50 dark:bg-gray-100 dark:text-gray-900";
+  "rounded-[10px] bg-teal-700 px-3 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50 dark:bg-gray-100 dark:text-gray-900";
 const linkBtn =
   "text-sm text-gray-600 underline decoration-gray-300 underline-offset-[3px] hover:decoration-gray-900 hover:text-gray-900 disabled:opacity-50 dark:text-gray-400 dark:hover:text-gray-100";
 
@@ -61,10 +62,9 @@ export function AddKeyForm() {
 
         <div>
           <label htmlFor="secret" className={label}>API key</label>
-          <input
+          <PasswordInput
             id="secret"
             name="secret"
-            type="password"
             autoComplete="off"
             required
             className={field}
@@ -367,7 +367,7 @@ export function LiveKeyCheck({ count }: { count: number }) {
       {verdicts.length ? (
         <ul
           aria-live="polite"
-          className="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white"
+          className="mt-4 overflow-hidden rounded-[14px] border border-gray-200 bg-white"
         >
           {verdicts.map((v) => (
             <li

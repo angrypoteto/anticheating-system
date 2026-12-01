@@ -3,9 +3,9 @@ import Link from "next/link";
 /**
  * The pieces every console screen is built from.
  *
- * These carry the Instrument proportions, which is most of what makes a set of
- * screens read as one product: 12px on a panel and 8px on the controls inside
- * it, a 20px gutter, one hairline weight around a panel and a lighter one
+ * These carry the "Instrument, refined" proportions, which is most of what
+ * makes a set of screens read as one product: 14px on a panel and 10px on the
+ * controls inside it, a 20px gutter, serif titles over sans text, one hairline weight around a panel and a lighter one
  * inside it, labels in sentence case, and a figure large enough to be read
  * before the label that names it.
  */
@@ -22,9 +22,7 @@ export function PageHeader({
   return (
     <header className="flex flex-wrap items-end justify-between gap-6">
       <div>
-        <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-gray-900">
-          {title}
-        </h1>
+        <h1 className="text-[28px] leading-tight text-gray-900">{title}</h1>
         {subtitle ? (
           <p className="mt-1 max-w-[62ch] text-sm text-gray-500">{subtitle}</p>
         ) : null}
@@ -50,11 +48,11 @@ export function Card({
   flush?: boolean;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+    <section className="overflow-hidden rounded-[14px] border border-gray-200 bg-white">
       {title ? (
         <div className="flex items-center justify-between gap-4 border-b border-gray-100 px-5 py-4">
           <div>
-            <h2 className="text-[15px] font-semibold text-gray-900">{title}</h2>
+            <h2 className="text-[16px] text-gray-900">{title}</h2>
             {hint ? (
               <p className="mt-0.5 max-w-[64ch] text-[12.5px] text-gray-500">{hint}</p>
             ) : null}
@@ -78,7 +76,7 @@ export function Stats({ children }: { children: React.ReactNode }) {
   return (
     // The rules are the 1px gaps letting the grey behind show through, so they
     // land in the right places at one, two or four across without a rule per cell.
-    <div className="grid gap-px overflow-hidden rounded-xl border border-gray-200 bg-gray-100 sm:grid-cols-2 lg:grid-cols-4 [&>*]:rounded-none! [&>*]:border-0!">
+    <div className="grid gap-px overflow-hidden rounded-[14px] border border-gray-200 bg-gray-100 sm:grid-cols-2 lg:grid-cols-4 [&>*]:rounded-none! [&>*]:border-0!">
       {children}
     </div>
   );
@@ -110,7 +108,7 @@ export function Stat({
   }[tone];
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white px-5.5 py-4.5">
+    <div className="rounded-[14px] border border-gray-200 bg-white px-5.5 py-4.5">
       <p className="text-[13px] font-medium text-gray-500">{label}</p>
       <p
         className={`mt-2 text-[32px] leading-none font-semibold tracking-[-0.02em] tabular-nums ${toneClass}`}
@@ -145,7 +143,7 @@ export function Pill({
     warn: "bg-amber-50 text-amber-800",
     bad: "bg-red-50 text-red-800",
     muted: "bg-gray-100 text-gray-600",
-    brand: "bg-gray-100 text-gray-900",
+    brand: "bg-teal-50 text-teal-800",
   }[tone];
 
   return (
@@ -171,7 +169,7 @@ export function CardLink({ href, children }: { href: string; children: React.Rea
   return (
     <Link
       href={href}
-      className="shrink-0 text-[13.5px] font-medium text-gray-900 underline decoration-gray-300 underline-offset-[3px] hover:decoration-gray-900"
+      className="shrink-0 text-[13.5px] font-semibold whitespace-nowrap text-teal-700 hover:text-teal-800"
     >
       {children}
     </Link>
@@ -183,7 +181,7 @@ export function PrimaryAction({ href, children }: { href: string; children: Reac
   return (
     <Link
       href={href}
-      className="inline-flex h-[38px] shrink-0 items-center gap-2 rounded-lg bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-700"
+      className="inline-flex h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-teal-700 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-teal-800"
     >
       {children}
     </Link>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { FileText, PlayCircle, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { Progress } from "@/lib/grade-session";
 import {
@@ -40,29 +41,66 @@ export type FlagRow = {
 };
 
 /**
- * The four questions a teacher actually asks of a class list, in the order they
- * ask them. "Flagged" is first among the narrowing ones because it is the whole
- * reason for watching: with fifty rows on screen, the four that need attention
- * are not findable by reading.
+ * The questions a teacher actually asks of a class list, in the order they ask
+ * them. "Needs attention" comes first because it is the whole reason for
+ * watching: with fifty rows on screen, the four that need a look are not
+ * findable by reading. "Not started" is the people the exam is for who have not
+ * opened it, which no list of sittings can show.
  */
 const FILTERS = [
-  { id: "all", label: "All" },
-  { id: "flagged", label: "Flagged" },
+  { id: "attention", label: "Needs attention" },
   { id: "in-progress", label: "In progress" },
-  { id: "submitted", label: "Submitted" },
+  { id: "submitted", label: "Handed in" },
+  { id: "not-started", label: "Not started" },
+  { id: "all", label: "Everyone" },
 ] as const;
 
 type FilterId = (typeof FILTERS)[number]["id"];
 
 const FLAG_LABELS: Record<string, string> = {
-  TAB_SWITCH: "switched tab",
-  FULLSCREEN_EXIT: "left fullscreen",
-  WINDOW_BLUR: "window lost focus",
-  HONEYPOT: "honeypot triggered",
-  SCREEN_SHARE_ENDED: "stopped sharing screen",
-  EXTENSION_DETECTED: "browser extension on the page",
-  SCREENSHOT: "tried to take a screenshot",
+  TAB_SWITCH: "Switched tab",
+  FULLSCREEN_EXIT: "Left fullscreen",
+  WINDOW_BLUR: "Clicked away from the exam",
+  HONEYPOT: "Filled in a hidden field",
+  SCREEN_SHARE_ENDED: "Stopped sharing screen",
+  EXTENSION_DETECTED: "A browser extension changed the page",
+  SCREENSHOT: "Tried to take a screenshot",
 };
+
+const clockTime = (iso: string) =>
+  new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+const ago = (iso: string, now: number | null) => {
+  if (now == null) return "";
+  const minutes = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
+  return minutes < 1 ? "just now" : `${minutes} min ago`;
+};
+
+/**
+ * The browser's clock, read on a timer rather than during render: reading it
+ * while rendering is a side effect React may repeat. Null until the first tick.
+ */
+function useNow(everyMs = 30_000) {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0);
+    const id = setInterval(tick, everyMs);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [everyMs]);
+  return now;
+}
+
+/** Warnings that count toward the limit: open, and not an extension finding. */
+const strikesOf = (flags: FlagRow[]) =>
+  new Set(
+    flags
+      .filter((f) => f.resolution == null && f.type !== "EXTENSION_DETECTED")
+      .map((f) => f.strike_number),
+  ).size;
 
 export function LiveMonitor({
   examId,
@@ -74,6 +112,8 @@ export function LiveMonitor({
   questionLabels,
   initialProgress,
   askedCount,
+  maxStrikes,
+  notStarted = [],
   recordsScreens = false,
   recordedSessions = [],
 }: {
@@ -89,6 +129,10 @@ export function LiveMonitor({
   /** Answers per sitting and how many are right, so a row can say how it is going. */
   initialProgress: Record<string, Progress>;
   askedCount: number;
+  /** Warnings allowed before the paper is handed in automatically. */
+  maxStrikes: number;
+  /** People the exam is for who have not opened it, when the page could work that out. */
+  notStarted?: { id: string; name: string }[];
   /** The exam asks students to share their screen. */
   recordsScreens?: boolean;
   /** Sittings with at least one recording, whatever the exam asks now. */
@@ -102,7 +146,9 @@ export function LiveMonitor({
   const [filter, setFilter] = useState<FilterId>("all");
   const [klass, setKlass] = useState("all");
   const [progress, setProgress] = useState(initialProgress);
+  const [selected, setSelected] = useState<string | null>(null);
   const supabase = useRef(createClient());
+  const now = useNow();
 
   useEffect(() => {
     const client = supabase.current;
@@ -141,7 +187,7 @@ export function LiveMonitor({
             const who = studentNames[
               initialSessions.find((s) => s.id === row.session_id)?.student_id ?? ""
             ];
-            setToast(`${who ?? "A student"}: ${FLAG_LABELS[row.type] ?? row.type}`);
+            setToast(`${who ?? "A student"}: ${(FLAG_LABELS[row.type] ?? row.type).toLowerCase()}`);
           }
         },
       )
@@ -230,131 +276,127 @@ export function LiveMonitor({
   const openFlags = (id: string) =>
     (flagsBySession.get(id) ?? []).filter((f) => f.resolution == null).length;
 
-  // Who is on screen before the status filter narrows it further, so the counts
-  // beside "Flagged" and the rest describe the class being looked at rather than
-  // the whole exam.
-  const inScope = sessions.filter((s) => {
-    const who = (studentNames[s.student_id] ?? s.student_id).toLowerCase();
-    if (needle && !who.includes(needle)) return false;
+  const inClass = (studentId: string) => {
     if (klass === "all") return true;
-    const mine = studentClasses[s.student_id] ?? [];
+    const mine = studentClasses[studentId] ?? [];
     // Somebody reached this paper by its share link and is in no class of this
     // teacher's; "No class" is the only honest place to put them.
     return klass === "none" ? mine.length === 0 : mine.includes(klass);
-  });
+  };
 
-  const shown = inScope.filter((s) => {
-    if (filter === "flagged") return openFlags(s.id) > 0;
-    if (filter === "in-progress") return s.status === "IN_PROGRESS";
-    if (filter === "submitted") return s.status !== "IN_PROGRESS";
-    return true;
+  // Who is on screen before the status filter narrows it further, so the counts
+  // beside each filter describe the class being looked at rather than the whole
+  // exam.
+  const inScope = sessions.filter((s) => {
+    const who = (studentNames[s.student_id] ?? s.student_id).toLowerCase();
+    if (needle && !who.includes(needle)) return false;
+    return inClass(s.student_id);
   });
+  const waiting = notStarted.filter(
+    (p) => (!needle || p.name.toLowerCase().includes(needle)) && inClass(p.id),
+  );
+
+  const counts: Record<FilterId, number> = {
+    attention: inScope.filter((s) => openFlags(s.id) > 0).length,
+    "in-progress": inScope.filter((s) => s.status === "IN_PROGRESS").length,
+    submitted: inScope.filter((s) => s.status !== "IN_PROGRESS").length,
+    "not-started": waiting.length,
+    all: inScope.length,
+  };
+
+  const shown = inScope
+    .filter((s) => {
+      if (filter === "attention") return openFlags(s.id) > 0;
+      if (filter === "in-progress") return s.status === "IN_PROGRESS";
+      if (filter === "submitted") return s.status !== "IN_PROGRESS";
+      if (filter === "not-started") return false;
+      return true;
+    })
+    // Whoever needs a look rises to the top of every list.
+    .sort((a, b) => Number(openFlags(b.id) > 0) - Number(openFlags(a.id) > 0));
 
   const unplaced = classOptions.length
     ? sessions.some((s) => (studentClasses[s.student_id] ?? []).length === 0)
     : false;
 
-  const inProgress = sessions.filter((s) => s.status === "IN_PROGRESS");
-  const autoSubmitted = sessions.filter((s) => s.status === "AUTO_SUBMITTED").length;
   const openFlagCount = flags.filter((f) => f.resolution == null).length;
-  const flaggedStudents = new Set(
-    flags
-      .filter((f) => f.resolution == null)
-      .map((f) => sessions.find((x) => x.id === f.session_id)?.student_id)
-      .filter(Boolean),
-  ).size;
-  const submitted = sessions.filter((s) => s.status !== "IN_PROGRESS");
-  const scored = submitted.filter((s) => s.score != null);
-  const average = scored.length
-    ? Math.round((scored.reduce((n, s) => n + (s.score ?? 0), 0) / scored.length) * 100) / 100
-    : null;
+  const chosen = sessions.find((s) => s.id === selected) ?? null;
+
+  const classesOf = (studentId: string) =>
+    (studentClasses[studentId] ?? [])
+      .map((id) => classOptions.find((c) => c.id === id)?.label)
+      .filter((l): l is string => Boolean(l));
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       {toast ? (
         <div
           role="status"
-          className="fixed right-6 top-6 z-50 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
+          className="animate-pop-in fixed top-6 right-6 z-50 rounded-[10px] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg"
         >
           {toast}
         </div>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-4">
-        <Stat
-          label="In progress"
-          value={String(inProgress.length)}
-          note={`of ${sessions.length} sitting${sessions.length === 1 ? "" : "s"}`}
-        />
-        <Stat
-          label="Submitted"
-          value={String(submitted.length)}
-          note={
-            autoSubmitted
-              ? `${autoSubmitted} auto-submitted`
-              : undefined
-          }
-        />
-        <Stat
-          label="Open flags"
-          value={String(openFlagCount)}
-          tone={openFlagCount ? "warn" : undefined}
-          note={
-            openFlagCount
-              ? `across ${flaggedStudents} student${flaggedStudents === 1 ? "" : "s"}`
-              : undefined
-          }
-        />
-        <Stat
-          label="Average"
-          value={average != null ? `${average}%` : "—"}
-          note={scored.length ? "of those submitted" : undefined}
-        />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Show students" className="flex flex-wrap gap-2">
+          {FILTERS.map((f) => {
+            const on = filter === f.id;
+            const urgent = f.id === "attention" && counts.attention > 0;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setFilter(f.id)}
+                className={`flex h-9 items-center gap-2 rounded-full border px-3.5 text-[13.5px] whitespace-nowrap ${
+                  on
+                    ? urgent
+                      ? "border-amber-600 bg-amber-50 font-semibold text-amber-900"
+                      : "border-teal-700 bg-teal-50 font-semibold text-teal-900"
+                    : urgent
+                      ? "border-amber-300 bg-white font-medium text-amber-900 hover:bg-amber-50"
+                      : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+                }`}
+              >
+                {f.label}
+                <span className="tabular-nums opacity-70">{counts[f.id]}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="flex items-center gap-2 text-[13px] text-gray-600">
+          <span
+            aria-hidden
+            className={`h-2 w-2 rounded-full ${
+              connected ? "bg-green-700 ring-3 ring-green-50" : "bg-gray-300 ring-3 ring-gray-100"
+            }`}
+          />
+          {connected ? "Updates live" : "Connecting…"}
+        </p>
       </div>
 
-      <ClearAllFlags examId={examId} open={flags.filter((f) => f.resolution == null).length} />
-
-      <p className="flex items-center gap-2 text-[13px] text-gray-700">
-        <span
-          aria-hidden
-          className={`h-2 w-2 rounded-full ${
-            connected ? "bg-green-700 ring-3 ring-green-50" : "bg-gray-300 ring-3 ring-gray-100"
-          }`}
-        />
-        {connected ? "Live. Updates stream in as they happen." : "Connecting…"}
-      </p>
-
-      <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-        <div>
-          <div className="flex flex-wrap items-baseline justify-between gap-4 px-6 pt-5 pb-4">
-            <h2 className="text-[17px] font-semibold tracking-tight text-gray-900">
-              Students
-            </h2>
-            {sessions.length ? (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                {shown.length === sessions.length
-                  ? `${sessions.length} sitting${sessions.length === 1 ? "" : "s"}`
-                  : `${shown.length} of ${sessions.length}`}
-              </p>
-            ) : null}
-          </div>
-
-          {sessions.length ? (
-            <div className="flex flex-wrap items-center gap-3 border-y border-gray-100 bg-gray-50/60 px-6 py-4">
+      <div className="flex flex-wrap items-start gap-5">
+        <section
+          aria-label="Students"
+          className="min-w-0 flex-[999_1_520px] overflow-hidden rounded-[14px] border border-gray-200 bg-white"
+        >
+          {sessions.length || notStarted.length ? (
+            <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 px-5 py-3">
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search by name or email"
                 aria-label="Search students"
-                className="h-9.5 min-w-60 flex-1 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-teal-600 focus:ring-3 focus:ring-teal-600/12"
+                className="h-9 min-w-48 flex-1 rounded-[10px] border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-teal-600 focus:ring-3 focus:ring-teal-600/12"
               />
               {classOptions.length ? (
                 <select
                   value={klass}
                   onChange={(e) => setKlass(e.target.value)}
                   aria-label="Filter by class"
-                  className="h-8.5 rounded-lg border border-gray-200 bg-white px-3 text-[13px] text-gray-700 outline-none focus:border-teal-600 focus:ring-3 focus:ring-teal-600/12"
+                  className="h-9 rounded-[10px] border border-gray-200 bg-white px-3 text-[13px] text-gray-700 outline-none focus:border-teal-600 focus:ring-3 focus:ring-teal-600/12"
                 >
                   <option value="all">All classes</option>
                   {classOptions.map((c) => (
@@ -365,100 +407,219 @@ export function LiveMonitor({
                   {unplaced ? <option value="none">No class</option> : null}
                 </select>
               ) : null}
-              <div className="flex flex-wrap gap-1.5">
-                {FILTERS.map((f) => {
-                  const count =
-                    f.id === "flagged"
-                      ? inScope.filter((s) => openFlags(s.id) > 0).length
-                      : f.id === "in-progress"
-                        ? inScope.filter((s) => s.status === "IN_PROGRESS").length
-                        : f.id === "submitted"
-                          ? inScope.filter((s) => s.status !== "IN_PROGRESS").length
-                          : inScope.length;
-                  const on = filter === f.id;
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => setFilter(f.id)}
-                      className={`flex h-8.5 items-center gap-1.75 rounded-lg px-3.25 text-[13px] transition ${
-                        on
-                          ? "bg-teal-700 font-medium text-white"
-                          : "text-gray-700 hover:bg-gray-100"
-                      }`}
-                    >
-                      {f.label}
-                      <span className={`tabular-nums ${on ? "opacity-75" : "opacity-60"}`}>
-                        {count}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <ClearAllFlags examId={examId} open={openFlagCount} />
             </div>
           ) : null}
-        </div>
-        {shown.length ? (
-          <ul>
-            {shown.map((s) => (
-              <StudentRow
-                key={s.id}
-                examId={examId}
-                session={s}
-                name={studentNames[s.student_id] ?? s.student_id}
-                classes={(studentClasses[s.student_id] ?? [])
-                  .map((id) => classOptions.find((c) => c.id === id)?.label)
-                  .filter((l): l is string => Boolean(l))}
-                flags={flagsBySession.get(s.id) ?? []}
-                questionLabels={questionLabels}
-                progress={progress[s.id]}
-                asked={askedCount}
-                recorded={recordsScreens || recordedSessions.includes(s.id)}
-              />
-            ))}
-          </ul>
-        ) : (
-          <p className="p-6 text-sm text-gray-500 dark:text-gray-400">
-            {sessions.length
-              ? "No sitting matches that. Clear the search or pick another filter."
-              : "No one has started this exam yet."}
-          </p>
-        )}
-      </section>
+
+          {filter === "not-started" ? (
+            waiting.length ? (
+              <ul>
+                {waiting.map((p) => (
+                  <li
+                    key={p.id}
+                    className="flex items-center justify-between gap-4 border-b border-gray-100 px-5 py-3 last:border-0"
+                  >
+                    <Link href={`/students/${p.id}`} className="font-medium text-gray-900 hover:underline">
+                      {p.name}
+                    </Link>
+                    <span className="text-[13px] text-gray-500">Has not opened it</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="p-6 text-sm text-gray-500">
+                {notStarted.length
+                  ? "No one matches that."
+                  : "Everyone this exam is for has opened it, or it goes to whoever has the link."}
+              </p>
+            )
+          ) : shown.length ? (
+            <ul>
+              {shown.map((s) => (
+                <StudentRow
+                  key={s.id}
+                  session={s}
+                  name={studentNames[s.student_id] ?? s.student_id}
+                  classes={classesOf(s.student_id)}
+                  flags={flagsBySession.get(s.id) ?? []}
+                  progress={progress[s.id]}
+                  asked={askedCount}
+                  maxStrikes={maxStrikes}
+                  now={now}
+                  selected={s.id === selected}
+                  onSelect={() => setSelected(s.id)}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className="p-6 text-sm text-gray-500">
+              {sessions.length
+                ? filter === "attention"
+                  ? "Nobody needs a look right now."
+                  : "No sitting matches that. Clear the search or pick another filter."
+                : "No one has started this exam yet."}
+            </p>
+          )}
+        </section>
+
+        <aside
+          aria-label={chosen ? studentNames[chosen.student_id] : "Student details"}
+          className="min-w-0 flex-[1_1_340px] rounded-[14px] border border-gray-200 bg-white lg:sticky lg:top-6"
+        >
+          {chosen ? (
+            <StudentPanel
+              key={chosen.id}
+              examId={examId}
+              session={chosen}
+              name={studentNames[chosen.student_id] ?? chosen.student_id}
+              classes={classesOf(chosen.student_id)}
+              flags={flagsBySession.get(chosen.id) ?? []}
+              questionLabels={questionLabels}
+              progress={progress[chosen.id]}
+              asked={askedCount}
+              maxStrikes={maxStrikes}
+              now={now}
+              recorded={recordsScreens || recordedSessions.includes(chosen.id)}
+              onClose={() => setSelected(null)}
+            />
+          ) : (
+            <div className="px-5 py-10 text-center">
+              <p className="text-[15px] font-medium text-gray-900">Pick a student</p>
+              <p className="mx-auto mt-1 max-w-[30ch] text-sm text-gray-500">
+                Their warnings, recording and what you can do about them open here.
+              </p>
+            </div>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }
 
-function Stat({
-  label,
-  value,
-  note,
-  tone,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-  tone?: "warn";
-}) {
+/** What a sitting amounts to right now: answered, right so far, and the score. */
+function standing(session: SessionRow, progress: Progress | undefined, asked: number) {
+  const live = session.status === "IN_PROGRESS";
+  const total = progress?.total ?? asked;
+  const answered = Math.min(progress?.answered ?? 0, total);
+  const correct = progress?.correct ?? 0;
+  // A handed-in paper shows its recorded score, which carries any teacher's
+  // marks; an open one shows what it would score if handed in now.
+  const score = live
+    ? total
+      ? Math.round((correct / total) * 10000) / 100 // as scorePercentage() rounds
+      : null
+    : session.score;
+  return { live, total, answered, correct, score };
+}
+
+function StrikePill({ strikes, max }: { strikes: number; max: number }) {
+  if (!strikes) return <span className="text-[13px] text-gray-400">None</span>;
+  const near = strikes >= max - 1;
   return (
-    <div className="rounded-xl border border-gray-200 bg-white px-5 py-4.5">
-      <p className="text-[12.5px] font-medium text-gray-500">
-        {label}
-      </p>
-      <p
-        className={`mt-2 text-3xl font-semibold tracking-tight tabular-nums ${
-          tone === "warn" ? "text-amber-700" : "text-gray-900"
-        }`}
-      >
-        {value}
-      </p>
-      {note ? <p className="mt-1 text-xs text-gray-500">{note}</p> : null}
-    </div>
+    <span
+      className={`rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold tabular-nums ${
+        near ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"
+      }`}
+    >
+      {strikes} of {max}
+    </span>
   );
 }
 
 function StudentRow({
+  session,
+  name,
+  classes,
+  flags,
+  progress,
+  asked,
+  maxStrikes,
+  now,
+  selected,
+  onSelect,
+}: {
+  session: SessionRow;
+  name: string;
+  classes: string[];
+  flags: FlagRow[];
+  progress?: Progress;
+  asked: number;
+  maxStrikes: number;
+  now: number | null;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const { live, total, answered, correct, score } = standing(session, progress, asked);
+  const position = session.current_question ?? null;
+  const latest = flags.find((f) => f.resolution == null);
+
+  // One line that says what is going on with this person, most telling first.
+  const what = latest
+    ? `${FLAG_LABELS[latest.type] ?? latest.type} ${ago(latest.occurred_at, now)}`.trim()
+    : live
+      ? position === 0
+        ? "Checking answers"
+        : position
+          ? `On question ${position} of ${total}`
+          : "Started"
+      : session.status === "AUTO_SUBMITTED"
+        ? "Handed in automatically"
+        : "Handed in";
+
+  return (
+    <li className="border-b border-gray-100 last:border-0">
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={selected}
+        className={`grid w-full grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto_auto] items-center gap-4 px-5 py-3.5 text-left ${
+          selected ? "bg-teal-50 shadow-[inset_3px_0_0_var(--color-teal-700)]" : "hover:bg-gray-50"
+        }`}
+      >
+        <span className="min-w-0">
+          <span className="block truncate text-[15px] font-semibold text-gray-900">{name}</span>
+          <span className={`block truncate text-[12.5px] ${latest ? "text-amber-800" : "text-gray-500"}`}>
+            {what}
+            {classes.length ? <span className="text-gray-400">, {classes.join(", ")}</span> : null}
+          </span>
+        </span>
+
+        <span className="min-w-0">
+          {total ? (
+            <>
+              <span className="block text-[12.5px] tabular-nums text-gray-500">
+                {answered} of {total} answered, {correct} right
+              </span>
+              <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-gray-100">
+                <span
+                  className={`block h-full rounded-full ${live ? "bg-gray-900" : "bg-gray-400"}`}
+                  style={{ width: `${Math.round((answered / total) * 100)}%` }}
+                />
+              </span>
+            </>
+          ) : null}
+        </span>
+
+        <span className="w-16 text-right">
+          <span
+            className={`block text-[17px] leading-none font-semibold tabular-nums ${
+              score == null ? "text-gray-300" : live ? "text-gray-500" : "text-gray-900"
+            }`}
+          >
+            {score == null ? "—" : `${score}%`}
+          </span>
+          <span className="mt-1 block text-[11.5px] text-gray-400">{live ? "so far" : "score"}</span>
+        </span>
+
+        <span className="w-16 text-right">
+          <StrikePill strikes={strikesOf(flags)} max={maxStrikes} />
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function StudentPanel({
   examId,
   session,
   name,
@@ -467,7 +628,10 @@ function StudentRow({
   questionLabels,
   progress,
   asked,
+  maxStrikes,
+  now,
   recorded,
+  onClose,
 }: {
   examId: string;
   session: SessionRow;
@@ -477,24 +641,16 @@ function StudentRow({
   questionLabels: Record<string, string>;
   progress?: Progress;
   asked: number;
+  maxStrikes: number;
+  now: number | null;
   /** There is (or will be) a screen recording to watch for this sitting. */
   recorded: boolean;
+  onClose: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [state, submit, pending] = useActionState<MonitorState, FormData>(
-    forceSubmit,
-    {},
-  );
-  const [reopenState, reopen, reopening] = useActionState<MonitorState, FormData>(
-    allowRetake,
-    {},
-  );
-  const [extendState, extend, extending] = useActionState<MonitorState, FormData>(
-    extendSitting,
-    {},
-  );
-  const active = flags.filter((f) => f.resolution == null);
-  const live = session.status === "IN_PROGRESS";
+  const [state, submit, pending] = useActionState<MonitorState, FormData>(forceSubmit, {});
+  const [reopenState, reopen, reopening] = useActionState<MonitorState, FormData>(allowRetake, {});
+  const [extendState, extend, extending] = useActionState<MonitorState, FormData>(extendSitting, {});
+  const { live, total, answered, score } = standing(session, progress, asked);
   const said =
     extendState.error || extendState.success
       ? extendState
@@ -502,240 +658,158 @@ function StudentRow({
         ? reopenState
         : state;
 
-  // An allowance that has run out is not one. Compared against the render, so
-  // it stops being offered as soon as the page next paints after it expires.
+  // An allowance that has run out is not one.
   const openUntil =
-    session.reopened_until && new Date(session.reopened_until) > new Date()
+    session.reopened_until && now != null && new Date(session.reopened_until).getTime() > now
       ? new Date(session.reopened_until)
       : null;
 
-  // started_at is stamped by Postgres, submitted_at by the app server — two clocks,
-  // so a fast submission can come back very slightly negative. Never show that.
-  const elapsed = session.submitted_at
-    ? Math.max(
-        0,
-        new Date(session.submitted_at).getTime() - new Date(session.started_at).getTime(),
-      )
-    : null;
-
-  // A sitting still in progress has no submitted_at, so it had no elapsed time
-  // and no progress — the rows a teacher is actually watching were the only
-  // ones saying nothing. This ticks from the browser's clock, which is the
-  // only one available while the paper is open.
-  const [sinceStart, setSinceStart] = useState<number | null>(null);
-  useEffect(() => {
-    // No reset when it stops being live: `minutes` already picks the recorded
-    // elapsed time in that case, so clearing this would be a write for nothing.
-    if (!live) return;
-    const started = new Date(session.started_at).getTime();
-    const tick = () => setSinceStart(Math.max(0, Date.now() - started));
-    // Scheduled rather than called straight away: reading the clock and
-    // setting state inside the effect body is a render-phase write.
-    const first = setTimeout(tick, 0);
-    const id = setInterval(tick, 30_000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
-    };
-  }, [live, session.started_at]);
-
-  const minutes = live ? sinceStart : elapsed;
-
-  const total = progress?.total ?? asked;
-  const answered = Math.min(progress?.answered ?? 0, total);
-  const correct = progress?.correct ?? 0;
-  const left = Math.max(0, total - answered);
-  const position = session.current_question ?? null;
-  // A handed-in paper shows its recorded score, which carries any teacher's
-  // marks; an open one shows what it would score if handed in now.
-  const score = live
-    ? total
-      ? Math.round((correct / total) * 10000) / 100 // as scorePercentage() rounds
-      : null
-    : session.score;
+  const button =
+    "inline-flex h-9.5 flex-1 items-center justify-center rounded-[10px] border border-gray-200 bg-white px-3 text-[13.5px] font-semibold whitespace-nowrap text-gray-900 hover:border-gray-400 disabled:opacity-50";
 
   return (
-    <li className="border-b border-gray-100 last:border-0 dark:border-gray-800">
-      <div className="flex flex-wrap items-center justify-between gap-5 px-6 py-4">
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-medium tracking-[-0.005em] text-gray-900">
-            <Link
-              href={`/students/${session.student_id}`}
-              className="hover:underline hover:underline-offset-[3px]"
-            >
+    // Keyed by sitting in the parent, so each student slides in fresh.
+    <div className="animate-slide-in flex flex-col">
+      <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4">
+        <div className="min-w-0">
+          <h2 className="truncate text-[18px] text-gray-900">
+            <Link href={`/students/${session.student_id}`} className="hover:underline">
               {name}
             </Link>
+          </h2>
+          <p className="text-[12.5px] text-gray-500">
+            {[...classes, `started ${clockTime(session.started_at)}`].join(", ")}
           </p>
-          {classes.length ? (
-            <p className="mt-0.5 truncate text-xs text-accent">{classes.join(", ")}</p>
-          ) : null}
-          <p className="mt-[3px] text-[13px] tabular-nums text-gray-500">
-            {live ? "in progress" : session.status.toLowerCase().replace("_", " ")}
-            {minutes != null ? `, ${Math.round(minutes / 60000)} min` : ""}
-          </p>
-          {total ? (
-            <div className="mt-2 flex max-w-md flex-col gap-1.5">
-              <div
-                aria-hidden
-                className="h-1 overflow-hidden rounded-full bg-gray-100"
-              >
-                <div
-                  className={`h-full rounded-full ${live ? "bg-gray-900" : "bg-gray-400"}`}
-                  style={{ width: `${Math.round((answered / total) * 100)}%` }}
-                />
-              </div>
-              <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12.5px] tabular-nums text-gray-500">
-                {live ? (
-                  <span className="font-medium text-gray-900">
-                    {position === 0
-                      ? "Checking answers"
-                      : position
-                        ? `On question ${position} of ${total}`
-                        : `${answered} of ${total} answered`}
-                  </span>
-                ) : null}
-                {live ? (
-                  <span>{left === 0 ? "none left" : `${left} left`}</span>
-                ) : (
-                  <span>
-                    {answered} of {total} answered
-                  </span>
-                )}
-                <span>
-                  {correct} correct{live ? " so far" : ""}
-                </span>
-              </p>
-            </div>
-          ) : null}
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close panel"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200"
+        >
+          <X className="h-4 w-4" aria-hidden />
+        </button>
+      </div>
 
-        {/* The score, big enough to read down a column of forty. While the
-            paper is open it is the share of the whole paper right so far, so
-            it climbs toward the final mark rather than jumping around. */}
-        <div className="w-16 shrink-0 text-right">
-          <p
-            className={`text-[19px] leading-none font-semibold tracking-tight tabular-nums ${
-              score == null ? "text-gray-300" : live ? "text-gray-500" : "text-gray-900"
-            }`}
-          >
+      <dl className="grid grid-cols-3 gap-3 border-b border-gray-100 px-5 py-4 text-center">
+        <div>
+          <dt className="text-[12px] text-gray-500">{live ? "Score so far" : "Score"}</dt>
+          <dd className="text-[20px] font-semibold tabular-nums text-gray-900">
             {score == null ? "—" : `${score}%`}
-          </p>
-          <p className="mt-1 text-[11.5px] text-gray-400">{live ? "so far" : "score"}</p>
+          </dd>
         </div>
+        <div>
+          <dt className="text-[12px] text-gray-500">Answered</dt>
+          <dd className="text-[20px] font-semibold tabular-nums text-gray-900">
+            {answered}/{total}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-[12px] text-gray-500">Warnings</dt>
+          <dd className="pt-1.5">
+            <StrikePill strikes={strikesOf(flags)} max={maxStrikes} />
+          </dd>
+        </div>
+      </dl>
 
-        <div className="flex items-center gap-4">
-          <Link
-            href={`/exams/${examId}/monitor/${session.id}`}
-            className="text-sm font-medium text-gray-900 underline decoration-gray-300 underline-offset-[3px] hover:decoration-gray-900"
-          >
-            Answers
+      <div className="flex gap-2 px-5 pt-4">
+        <Link href={`/exams/${examId}/monitor/${session.id}`} className={button}>
+          <FileText className="mr-1.5 h-4 w-4" aria-hidden />
+          Answers
+        </Link>
+        {recorded ? (
+          <Link href={`/exams/${examId}/monitor/${session.id}?view=recording`} className={button}>
+            <PlayCircle className="mr-1.5 h-4 w-4" aria-hidden />
+            Recording
           </Link>
-          {recorded ? (
-            <Link
-              href={`/exams/${examId}/monitor/${session.id}?view=recording`}
-              className="text-sm font-medium text-gray-900 underline decoration-gray-300 underline-offset-[3px] hover:decoration-gray-900"
-            >
-              Recording
-            </Link>
-          ) : null}
-          {active.length ? (
-            <button
-              type="button"
-              onClick={() => setOpen((o) => !o)}
-              className="rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-300"
-            >
-              {active.length} flag{active.length === 1 ? "" : "s"}
-            </button>
-          ) : (
-            <span className="text-sm text-gray-400 dark:text-gray-600">clean</span>
-          )}
+        ) : null}
+      </div>
 
-          {live ? (
-            // Only worth offering while they are still in the paper: an
-            // allowance on a submitted sitting is an allowance to do nothing.
-            <form action={extend} className="flex items-center gap-2">
+      <div className="px-5 pt-4 pb-2">
+        <h3 className="text-[13px] font-semibold text-gray-500">What happened</h3>
+        {flags.length ? (
+          <ol className="mt-1">
+            {flags.map((f) => (
+              <FlagLine key={f.id} flag={f} examId={examId} questionLabels={questionLabels} />
+            ))}
+          </ol>
+        ) : (
+          <p className="py-3 text-sm text-gray-500">No warnings. Nothing to look at.</p>
+        )}
+      </div>
+
+      <div className="mt-2 border-t border-gray-100 px-5 py-4">
+        {live ? (
+          <div className="flex flex-wrap gap-2">
+            {/* Only worth offering while they are still in the paper: an
+                allowance on a submitted sitting is an allowance to do nothing. */}
+            <form action={extend} className="flex flex-1">
               <input type="hidden" name="sessionId" value={session.id} />
               <input type="hidden" name="examId" value={examId} />
               {openUntil ? (
-                <>
-                  <span className="text-xs text-accent dark:text-[#5FBDB6]">
-                    can answer until{" "}
-                    {openUntil.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
-                  </span>
-                  <button
-                    type="submit"
-                    name="end"
-                    value="yes"
-                    disabled={extending}
-                    className="text-sm text-gray-600 underline decoration-gray-300 underline-offset-[3px] hover:decoration-gray-900 hover:text-gray-900 disabled:opacity-50 dark:text-gray-400 dark:hover:text-gray-100"
-                  >
-                    {extending ? "…" : "Take it back"}
-                  </button>
-                </>
+                <button
+                  type="submit"
+                  name="end"
+                  value="yes"
+                  disabled={extending}
+                  className={button}
+                  title={`Can answer until ${clockTime(openUntil.toISOString())}`}
+                >
+                  {extending ? "…" : "Remove extra hour"}
+                </button>
               ) : (
                 <button
                   type="submit"
                   disabled={extending}
+                  className={button}
                   title="Lets this student answer even after the exam closes"
-                  className="text-sm text-gray-600 underline decoration-gray-300 underline-offset-[3px] hover:decoration-gray-900 hover:text-gray-900 disabled:opacity-50 dark:text-gray-400 dark:hover:text-gray-100"
                 >
-                  {extending ? "…" : "Give an hour"}
+                  {extending ? "…" : "Add an hour"}
                 </button>
               )}
             </form>
-          ) : null}
-
-          {live ? (
-            <form action={submit}>
+            <form action={submit} className="flex flex-1">
               <input type="hidden" name="sessionId" value={session.id} />
               <input type="hidden" name="examId" value={examId} />
               <button
                 type="submit"
                 disabled={pending}
-                className="text-sm text-gray-600 underline decoration-gray-300 underline-offset-[3px] hover:decoration-gray-900 hover:text-gray-900 disabled:opacity-50 dark:text-gray-400 dark:hover:text-gray-100"
+                className="inline-flex h-9.5 flex-1 items-center justify-center rounded-[10px] bg-gray-900 px-3 text-[13.5px] font-semibold whitespace-nowrap text-white hover:bg-gray-700 disabled:opacity-50"
               >
-                {pending ? "…" : "Force submit"}
+                {pending ? "…" : "Hand in paper"}
               </button>
             </form>
-          ) : (
-            // A paper can end for reasons that are nobody's fault — a laptop that
-            // died, a network that dropped. Without this the teacher had no remedy
-            // at all: one sitting per student, and no way to undo it.
-            <form action={reopen}>
-              <input type="hidden" name="sessionId" value={session.id} />
-              <input type="hidden" name="examId" value={examId} />
-              <button
-                type="submit"
-                disabled={reopening}
-                title="Reopens this sitting: answers kept, warnings cleared, clock restarted"
-                className="text-sm text-gray-600 underline decoration-gray-300 underline-offset-[3px] hover:decoration-gray-900 hover:text-gray-900 disabled:opacity-50 dark:text-gray-400 dark:hover:text-gray-100"
-              >
-                {reopening ? "…" : "Let them back in"}
-              </button>
-            </form>
-          )}
-        </div>
+          </div>
+        ) : (
+          // A paper can end for reasons that are nobody's fault — a laptop that
+          // died, a network that dropped. Without this the teacher had no
+          // remedy at all: one sitting per student, and no way to undo it.
+          <form action={reopen} className="flex">
+            <input type="hidden" name="sessionId" value={session.id} />
+            <input type="hidden" name="examId" value={examId} />
+            <button
+              type="submit"
+              disabled={reopening}
+              className={button}
+              title="Reopens this sitting: answers kept, warnings cleared, clock restarted"
+            >
+              {reopening ? "…" : "Let them back in"}
+            </button>
+          </form>
+        )}
+
+        {said.error ? (
+          <p role="alert" className="mt-2 text-sm text-red-600">
+            {said.error}
+          </p>
+        ) : null}
+        {said.success ? (
+          <p role="status" className="mt-2 text-sm text-green-700">
+            {said.success}
+          </p>
+        ) : null}
       </div>
-
-      {said.error ? (
-        <p role="alert" className="px-6 pb-3 text-sm text-red-600 dark:text-red-400">
-          {said.error}
-        </p>
-      ) : null}
-      {said.success ? (
-        <p role="status" className="px-6 pb-3 text-sm text-green-700 dark:text-green-400">
-          {said.success}
-        </p>
-      ) : null}
-
-      {open && flags.length ? (
-        <ul className="border-t border-gray-100 bg-gray-50 px-6 py-3 dark:border-gray-800 dark:bg-gray-950">
-          {flags.map((f) => (
-            <FlagLine key={f.id} flag={f} examId={examId} questionLabels={questionLabels} />
-          ))}
-        </ul>
-      ) : null}
-    </li>
+    </div>
   );
 }
 
@@ -748,32 +822,28 @@ function FlagLine({
   examId: string;
   questionLabels: Record<string, string>;
 }) {
-  const [state, submit, pending] = useActionState<MonitorState, FormData>(
-    voidFlag,
-    {},
-  );
+  const [state, submit, pending] = useActionState<MonitorState, FormData>(voidFlag, {});
   const voided = flag.resolution === "VOIDED";
+  const evidence = flag.type === "EXTENSION_DETECTED";
 
   return (
-    <li className="flex items-center justify-between gap-4 py-1.5 text-sm">
-      <span className={voided ? "text-gray-400 line-through dark:text-gray-600" : "text-gray-700 dark:text-gray-300"}>
-        {/* An extension finding is evidence, not a warning, so it has no number. */}
-        {flag.type === "EXTENSION_DETECTED" ? "" : `#${flag.strike_number} `}
-        {FLAG_LABELS[flag.type] ?? flag.type}
-        <span className="ml-2 text-xs text-gray-400 dark:text-gray-600">
-          {new Date(flag.occurred_at).toLocaleTimeString()}
+    <li className="flex items-start gap-3 border-t border-gray-100 py-2.5 text-sm first:border-0">
+      <span className="w-16 shrink-0 pt-px text-[12.5px] tabular-nums text-gray-500">
+        {clockTime(flag.occurred_at)}
+      </span>
+      <span className={`min-w-0 flex-1 ${voided ? "text-gray-400 line-through" : "text-gray-900"}`}>
+        <span className="font-semibold">{FLAG_LABELS[flag.type] ?? flag.type}</span>
+        <span className="block text-[12.5px] text-gray-500">
+          {/* An extension finding is evidence, not a warning, so it has no number. */}
+          {evidence ? "Noted only, not a warning" : `Warning ${flag.strike_number}`}
+          {flag.question_id ? `, on ${questionLabels[flag.question_id] ?? "a question"}` : ""}
         </span>
-        {flag.question_id ? (
-          <span className="ml-2 block text-xs text-gray-500 dark:text-gray-500">
-            on {questionLabels[flag.question_id] ?? "a question"}
-          </span>
-        ) : null}
         {flag.detail ? (
-          <span className="ml-2 block text-xs break-all text-gray-500">{flag.detail}</span>
+          <span className="block text-[12px] break-all text-gray-500">{flag.detail}</span>
         ) : null}
       </span>
       {voided ? (
-        <span className="text-xs text-gray-400 dark:text-gray-600">voided</span>
+        <span className="text-[12px] text-gray-400">Set aside</span>
       ) : (
         <form action={submit}>
           <input type="hidden" name="flagId" value={flag.id} />
@@ -781,9 +851,10 @@ function FlagLine({
           <button
             type="submit"
             disabled={pending}
-            className="text-xs text-gray-500 underline decoration-gray-300 underline-offset-[3px] hover:decoration-gray-900 hover:text-gray-900 disabled:opacity-50 dark:text-gray-400 dark:hover:text-gray-100"
+            className="text-[12.5px] font-semibold text-teal-700 hover:text-teal-800 disabled:opacity-50"
+            title="The warning stays on record, crossed out, and stops counting"
           >
-            {pending ? "…" : state.error ? "retry" : "void"}
+            {pending ? "…" : state.error ? "Retry" : "Set aside"}
           </button>
         </form>
       )}
@@ -791,17 +862,13 @@ function FlagLine({
   );
 }
 
-
 /**
  * One button for the case where a whole class gets flagged at once — a
  * projector flicker, or everyone told to open a reference sheet. Clearing forty
  * of those one at a time is how a teacher learns to ignore flags entirely.
  */
 function ClearAllFlags({ examId, open }: { examId: string; open: number }) {
-  const [state, action, pending] = useActionState<MonitorState, FormData>(
-    voidAllFlags,
-    {},
-  );
+  const [state, action, pending] = useActionState<MonitorState, FormData>(voidAllFlags, {});
   if (!open) return null;
 
   return (
@@ -810,15 +877,20 @@ function ClearAllFlags({ examId, open }: { examId: string; open: number }) {
       <button
         type="submit"
         disabled={pending}
-        className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 transition hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+        className="h-9 rounded-[10px] border border-gray-200 px-3 text-[13px] font-medium whitespace-nowrap text-gray-700 hover:border-gray-400 disabled:opacity-50"
+        title="Every open warning stays on record, crossed out, and stops counting"
       >
-        {pending ? "Clearing…" : `Void all ${open} open flag${open === 1 ? "" : "s"}`}
+        {pending ? "Setting aside…" : `Set aside all (${open})`}
       </button>
       {state.error ? (
-        <span role="alert" className="text-sm text-red-600 dark:text-red-400">{state.error}</span>
+        <span role="alert" className="text-sm text-red-600">
+          {state.error}
+        </span>
       ) : null}
       {state.success ? (
-        <span role="status" className="text-sm text-green-700 dark:text-green-400">{state.success}</span>
+        <span role="status" className="text-sm text-green-700">
+          {state.success}
+        </span>
       ) : null}
     </form>
   );

@@ -163,7 +163,9 @@ try {
   const monitor = await page(teacher, `/exams/${exam.id}/monitor`);
   t(monitor.text.includes("Juan Dela Cruz"), "monitor", "the monitor names the student");
   t(!monitor.text.includes(alice.email), "monitor", "and does not fall back to their email address");
-  t(monitor.text.includes("How each question went"), "monitor", "per-question analysis is present");
+  // Per-question analysis moved to the Results tab when the monitor was split.
+  const results = await page(teacher, `/exams/${exam.id}/monitor?view=results`);
+  t(results.text.includes("How each question went"), "monitor", "per-question analysis is on the Results tab");
 
   const examPage = await page(teacher, `/exams/${exam.id}?tab=students`);
   t(examPage.text.includes("Who it is for"), "roster", "the roster panel is on the exam page");
@@ -182,7 +184,8 @@ try {
   const student = await page(alice, "/");
   t(student.text.includes("QC Midterm"), "student", "the student sees their exam");
   t(student.text.includes("Prof. Elena Reyes"), "student", "and who set it");
-  t(student.text.includes("Failed") || student.text.includes("Passed"),
+  // The dashboard says "Passed" or "Did not pass".
+  t(student.text.includes("Did not pass") || student.text.includes("Passed"),
     "student", "and a verdict on it");
 
   // Classes are off, so nothing should invite them to join one.
@@ -215,10 +218,15 @@ try {
   t(accounts2.text.includes("Class codes"), "settings", "the classes tabs come back");
 
   const student2 = await page(alice, "/");
-  t(student2.text.includes("Your subjects"), "settings", "the student's subjects panel returns");
+  // A student in no class, where students pick their own, is sent to the
+  // welcome page to choose a section before anything else.
+  t(student2.status === 307 && (student2.location ?? "").startsWith("/welcome"),
+    "settings", "a student with no class is asked to pick a section",
+    `${student2.status} ${student2.location}`);
 
   const signup2 = await page(null, "/signup");
-  t(signup2.text.includes("Class code"), "settings", "sign-up asks for a class code again");
+  // Sign-up no longer takes a typed code: the student picks their section.
+  t(signup2.text.includes("Your section"), "settings", "sign-up asks for a section again");
 
   const examPage2 = await page(teacher, `/exams/${exam.id}`);
   t(examPage2.status === 200, "pages", "the exam page still renders with classes on", `${examPage2.status}`);

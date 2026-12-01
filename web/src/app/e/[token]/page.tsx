@@ -78,7 +78,7 @@ export default async function ExamLinkPage({
       >
         <Link
           href={`/login?next=${next}`}
-          className="flex h-11 w-full items-center justify-center rounded-lg bg-gray-900 text-sm font-semibold text-white hover:bg-gray-700"
+          className="flex h-11 w-full items-center justify-center rounded-[10px] bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800"
         >
           Sign in to start
         </Link>

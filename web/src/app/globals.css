@@ -153,6 +153,13 @@ h1, h2 {
   --animate-pop-in: pop-in 260ms var(--ease-flow) both;
   --animate-slide-in: slide-in 360ms var(--ease-flow) both;
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+  /* A slow drift for the cards around the product picture on the landing page. */
+  --animate-float: float 6s ease-in-out infinite;
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
 
   @keyframes page-in {
     from { opacity: 0; transform: translateY(8px); }

@@ -30,7 +30,7 @@ export function AuthShell({
         </Link>
 
         <div className="max-w-md">
-          <h2 className="text-[36px] leading-[1.15] font-semibold tracking-[-0.025em] text-pretty text-white">
+          <h2 className="text-[40px] leading-[1.15] text-pretty text-white">
             Exams your students can&rsquo;t quietly game.
           </h2>
           <p className="mt-4 text-[15px] leading-relaxed text-gray-300">
@@ -48,7 +48,7 @@ export function AuthShell({
                   viewBox="0 0 24 24"
                   fill="none"
                   aria-hidden
-                  className="mt-0.5 h-4 w-4 shrink-0 text-white"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-teal-300"
                 >
                   <path
                     d="m5 12.5 4.5 4.5L19 7.5"
@@ -79,9 +79,7 @@ export function AuthShell({
             Proctorly
           </Link>
 
-          <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.02em] text-gray-900">
-            {title}
-          </h1>
+          <h1 className="text-[32px] leading-tight text-gray-900">{title}</h1>
           <p className="mt-1.5 text-[14.5px] text-gray-500">{subtitle}</p>
 
           <div className="mt-7.5">{children}</div>
@@ -110,7 +108,8 @@ export function ShieldMark({
   /** The surface it sits on — "dark" is the navy chrome, "light" the pages. */
   ground?: "dark" | "light";
 }) {
-  const teal = ground === "dark" ? "var(--color-accent-bright)" : "var(--color-accent)";
+  // The brand teal: its light step on the dark panels, the button step on paper.
+  const teal = ground === "dark" ? "var(--color-teal-300)" : "var(--color-teal-700)";
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
       <path
@@ -132,7 +131,7 @@ export function ShieldMark({
 }
 
 export const authField =
-  "mt-1.5 h-[46px] w-full rounded-lg border border-gray-200 bg-white px-3.5 text-[14.5px] text-gray-900 outline-none focus:border-gray-900 focus:ring-1 focus:ring-gray-900";
+  "mt-1.5 h-[46px] w-full rounded-[10px] border border-gray-200 bg-white px-3.5 text-[14.5px] text-gray-900 outline-none focus:border-teal-700 focus:ring-3 focus:ring-teal-700/15";
 export const authLabel = "block text-[13.5px] font-medium text-gray-700";
 export const authButton =
-  "h-[46px] w-full rounded-lg bg-gray-900 text-[15px] font-medium text-white hover:bg-gray-700 disabled:opacity-50 disabled:hover:bg-gray-900";
+  "h-[46px] w-full rounded-[10px] bg-teal-700 text-[15px] font-semibold text-white hover:bg-teal-800 disabled:opacity-50 disabled:hover:bg-teal-700";

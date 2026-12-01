@@ -4,9 +4,10 @@ import { ShieldMark } from "@/components/auth-shell";
 /**
  * The one page somebody sees before they have an account.
  *
- * It opens on navy because the product is navy: a landing page in a different
- * palette to the thing it is selling makes the first screen after signing in
- * feel like a different site. The claims are the ones the system can actually
+ * It opens on the same light paper, serif titles and teal accent as the
+ * product ("Instrument, refined"): a landing page in a different palette to the
+ * thing it is selling makes the first screen after signing in feel like a
+ * different site. The claims are the ones the system can actually
  * keep — including the section that says what it cannot do, which is given the
  * same weight as the rest rather than being a footnote. A proctoring tool that
  * oversells itself is the one thing a school cannot afford to buy.
@@ -160,23 +161,23 @@ export function Landing() {
       {/* The hero is the product's own chrome, so the first screen after   */}
       {/* signing in is recognisably the same place.                        */}
       {/* ---------------------------------------------------------------- */}
-      <div className="bg-gray-900 text-white">
+      <div className="border-b border-gray-200 bg-gray-50 text-gray-900">
 
         <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5.5">
           <span className="flex items-center gap-2.5 text-[16px] font-bold tracking-tight">
-            <ShieldMark className="h-6 w-6" />
+            <ShieldMark className="h-6 w-6" ground="light" />
             Proctorly
           </span>
           <nav className="flex items-center gap-2.5 sm:gap-5">
             <Link
               href="/login"
-              className="px-1 text-sm text-gray-300 hover:text-white"
+              className="px-1 text-sm font-medium text-gray-600 hover:text-gray-900"
             >
               Sign in
             </Link>
             <Link
               href="/signup"
-              className="inline-flex h-9.5 items-center rounded-lg bg-white px-4 text-sm font-medium text-gray-900 hover:bg-gray-100"
+              className="inline-flex h-9.5 items-center rounded-[10px] bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
             >
               Create account
             </Link>
@@ -184,10 +185,10 @@ export function Landing() {
         </header>
 
         <section className="mx-auto max-w-6xl px-6 pt-14 pb-16 sm:pt-24 sm:pb-20">
-          <h1 className="max-w-[19ch] text-[40px] leading-[1.05] font-semibold tracking-[-0.035em] text-white sm:text-[60px]">
+          <h1 className="max-w-[19ch] text-[42px] leading-[1.08] text-gray-900 sm:text-[62px]">
             Online exams that notice when something is wrong.
           </h1>
-          <p className="mt-6 max-w-[56ch] text-[17px] leading-relaxed text-gray-300">
+          <p className="mt-6 max-w-[56ch] text-[17px] leading-relaxed text-gray-600">
             Generic quiz tools collect answers. They cannot tell an honest
             submission from a dishonest one. Proctorly watches the session
             itself, tells the instructor the moment something looks off, and
@@ -197,25 +198,25 @@ export function Landing() {
           <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link
               href="/signup"
-              className="inline-flex h-12 items-center justify-center rounded-lg bg-white px-6 text-[15px] font-medium text-gray-900 hover:bg-gray-100"
+              className="inline-flex h-12 items-center justify-center rounded-[10px] bg-teal-700 px-6 text-[15px] font-semibold text-white hover:bg-teal-800"
             >
               Create a student account
             </Link>
             <Link
               href="/login"
-              className="inline-flex h-12 items-center justify-center rounded-lg border border-white/20 px-6 text-[15px] font-medium text-white hover:border-white/50"
+              className="inline-flex h-12 items-center justify-center rounded-[10px] border border-gray-300 bg-white px-6 text-[15px] font-semibold text-gray-900 hover:border-gray-500"
             >
               Instructor sign in
             </Link>
           </div>
-          <p className="mt-4 text-[13px] text-gray-400">
+          <p className="mt-4 text-[13px] text-gray-500">
             Students need a class code from their instructor.
           </p>
 
-          <ul className="mt-14 grid gap-4 border-t border-white/12 pt-8 sm:grid-cols-3 sm:gap-8">
+          <ul className="mt-14 grid gap-4 border-t border-gray-200 pt-8 sm:grid-cols-3 sm:gap-8">
             {PROMISES.map((p) => (
-              <li key={p} className="flex gap-3 text-sm leading-relaxed text-gray-300">
-                <Tick className="mt-0.5 h-4.5 w-4.5 shrink-0 text-white" />
+              <li key={p} className="flex gap-3 text-sm leading-relaxed text-gray-700">
+                <Tick className="mt-0.5 h-4.5 w-4.5 shrink-0 text-teal-700" />
                 {p}
               </li>
             ))}
@@ -226,15 +227,17 @@ export function Landing() {
       {/* ---------------------------------------------------------------- */}
       <section id="capabilities" className="mx-auto max-w-6xl scroll-mt-8 px-6 py-20 sm:py-24">
         <div className="max-w-[52ch]">
-          <h2 className="text-[27px] leading-tight font-semibold tracking-[-0.025em] text-gray-900 sm:text-[34px]">
+          <h2 className="text-[30px] leading-tight text-gray-900 sm:text-[38px]">
             What it actually does
           </h2>
         </div>
 
-        <div className="mt-10 grid gap-px overflow-hidden rounded-xl border border-gray-200 bg-gray-200 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-10 grid gap-px overflow-hidden rounded-[14px] border border-gray-200 bg-gray-200 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((f) => (
             <article key={f.title} className="bg-white p-7">
-              <Icon name={f.icon} className="h-6 w-6 text-gray-900" />
+              <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-teal-50">
+                <Icon name={f.icon} className="h-5.5 w-5.5 text-teal-700" />
+              </span>
               <h3 className="mt-4 text-[16px] font-semibold tracking-tight text-gray-900">
                 {f.title}
               </h3>
@@ -248,7 +251,7 @@ export function Landing() {
       <section id="how-it-runs" className="scroll-mt-8 border-y border-gray-200 bg-white">
         <div className="mx-auto max-w-6xl px-6 py-20 sm:py-24">
           <div className="max-w-[52ch]">
-            <h2 className="text-[27px] leading-tight font-semibold tracking-[-0.025em] text-gray-900 sm:text-[34px]">
+            <h2 className="text-[30px] leading-tight text-gray-900 sm:text-[38px]">
               How an exam runs
             </h2>
           </div>
@@ -282,9 +285,9 @@ export function Landing() {
       {/* oversells what it catches is the one a school cannot afford.      */}
       {/* ---------------------------------------------------------------- */}
       <section id="limits" className="mx-auto max-w-6xl scroll-mt-8 px-6 py-20 sm:py-24">
-        <div className="grid gap-10 rounded-2xl border border-gray-200 bg-white px-8 py-10 sm:px-12 sm:py-12 lg:grid-cols-[minmax(0,22ch)_minmax(0,1fr)] lg:gap-16">
+        <div className="grid gap-10 rounded-[14px] border border-gray-200 bg-white px-8 py-10 sm:px-12 sm:py-12 lg:grid-cols-[minmax(0,22ch)_minmax(0,1fr)] lg:gap-16">
           <div>
-            <h2 className="text-[28px] leading-tight font-semibold tracking-[-0.025em] text-gray-900">
+            <h2 className="text-[30px] leading-tight text-gray-900">
               What it does not claim to do
             </h2>
           </div>

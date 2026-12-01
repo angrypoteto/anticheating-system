@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { StudentHomeSkeleton } from "@/components/skeleton";
 import { getCurrentUser } from "@/lib/auth";
 import { isIncomplete, whatIsMissing } from "@/lib/onboarding";
 import { Landing } from "./landing";
@@ -105,7 +107,27 @@ export default async function Home() {
   if (role === "INSTRUCTOR") redirect("/teacher");
 
   // A student now has a side navigation rail to match the other consoles.
-  const name = (profile.full_name ?? "").trim();
+  //
+  // The skeleton is a Suspense boundary here, after the checks above, and not
+  // an app/loading.tsx: that file wraps every route in the app, layouts
+  // included, so the response began streaming before the admin and teacher
+  // layouts checked who was asking, and their redirects arrived late as a
+  // 200 instead of at once.
+  return (
+    <div className="flex min-h-screen flex-col bg-gray-50 lg:flex-row">
+      <StudentNav email={profile.email!} name={profile.full_name} />
+      <div className="min-w-0 flex-1 bg-gray-50">
+        <Suspense fallback={<StudentHomeSkeleton />}>
+          <StudentDashboard fullName={profile.full_name} />
+        </Suspense>
+      </div>
+    </div>
+  );
+}
+
+/** Everything on the student's home that waits on data. */
+async function StudentDashboard({ fullName }: { fullName: string | null }) {
+  const name = (fullName ?? "").trim();
   const firstName = name.split(/\s+/)[0];
 
   // Manila time, because that is the morning the student is having.
@@ -134,20 +156,15 @@ export default async function Home() {
         }`;
 
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50 lg:flex-row">
-      <StudentNav email={profile.email!} name={profile.full_name} />
-      <div className="min-w-0 flex-1 bg-gray-50">
-        <div className="animate-page-in mx-auto max-w-5xl px-6 pt-8 pb-12 sm:px-10">
-          <h1 className="text-[28px] leading-tight text-gray-900 sm:text-[32px]">
-            {firstName ? `${partOfDay}, ${firstName}` : partOfDay}
-          </h1>
-          <p className="mt-1.5 max-w-2xl text-[15px] text-gray-500">{standing}</p>
+    <div className="animate-page-in mx-auto max-w-5xl px-6 pt-8 pb-12 sm:px-10">
+      <h1 className="text-[28px] leading-tight text-gray-900 sm:text-[32px]">
+        {firstName ? `${partOfDay}, ${firstName}` : partOfDay}
+      </h1>
+      <p className="mt-1.5 max-w-2xl text-[15px] text-gray-500">{standing}</p>
 
-          {(await classesEnabled()) ? <MyClasses /> : <div className="mb-8" />}
+      {(await classesEnabled()) ? <MyClasses /> : <div className="mb-8" />}
 
-          <StudentExams rows={rows} error={error} />
-        </div>
-      </div>
+      <StudentExams rows={rows} error={error} />
     </div>
   );
 }

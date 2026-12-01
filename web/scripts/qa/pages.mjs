@@ -184,7 +184,8 @@ try {
   const student = await page(alice, "/");
   t(student.text.includes("QC Midterm"), "student", "the student sees their exam");
   t(student.text.includes("Prof. Elena Reyes"), "student", "and who set it");
-  t(student.text.includes("Failed") || student.text.includes("Passed"),
+  // The dashboard says "Passed" or "Did not pass".
+  t(student.text.includes("Did not pass") || student.text.includes("Passed"),
     "student", "and a verdict on it");
 
   // Classes are off, so nothing should invite them to join one.
@@ -217,10 +218,15 @@ try {
   t(accounts2.text.includes("Class codes"), "settings", "the classes tabs come back");
 
   const student2 = await page(alice, "/");
-  t(student2.text.includes("Your subjects"), "settings", "the student's subjects panel returns");
+  // A student in no class, where students pick their own, is sent to the
+  // welcome page to choose a section before anything else.
+  t(student2.status === 307 && (student2.location ?? "").startsWith("/welcome"),
+    "settings", "a student with no class is asked to pick a section",
+    `${student2.status} ${student2.location}`);
 
   const signup2 = await page(null, "/signup");
-  t(signup2.text.includes("Class code"), "settings", "sign-up asks for a class code again");
+  // Sign-up no longer takes a typed code: the student picks their section.
+  t(signup2.text.includes("Your section"), "settings", "sign-up asks for a section again");
 
   const examPage2 = await page(teacher, `/exams/${exam.id}`);
   t(examPage2.status === 200, "pages", "the exam page still renders with classes on", `${examPage2.status}`);

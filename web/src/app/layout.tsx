@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
-import { Geist_Mono, Hanken_Grotesk } from "next/font/google";
+import { DM_Sans, Geist_Mono, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 
-// One family for everything, titles included. The Instrument system gets its
-// hierarchy from size and weight rather than from a second typeface, so the
-// old serif is gone and `font-serif` now resolves to this too (see globals.css).
-const hanken = Hanken_Grotesk({
-  variable: "--font-hanken",
+// Instrument, refined: a serif for page and card titles over a plain sans for
+// everything else, the pairing Claude's own interface uses. Anthropic's fonts
+// are not licensed for use, so these are the free Google stand-ins.
+const sans = DM_Sans({
+  variable: "--font-sans-app",
+  subsets: ["latin"],
+});
+
+const display = Source_Serif_4({
+  variable: "--font-display",
   subsets: ["latin"],
 });
 
@@ -37,7 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${hanken.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${sans.variable} ${display.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

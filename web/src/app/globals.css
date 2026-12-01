@@ -19,15 +19,15 @@
  * Tailwind's `gray` and `teal` scales are redefined, which means every
  * `text-gray-500` and `bg-teal-700` already in the codebase paints this system.
  *
- * `teal` is what the codebase reaches for when it means "press me" — the
- * primary button, a link, a selected answer — so that is where ink goes. A class
- * called `bg-teal-700` renders near-black; the scale keeps its *meaning* (50 is
- * the lightest tint, 700 the button, 800 its hover) even though the hue moved.
- * New code should prefer the semantic names at the bottom (`text-ink`,
+ * `teal` is what the codebase reaches for when it means "press me": the
+ * primary button, a link, a selected answer. Under "Instrument, refined" it is
+ * the one brand colour (see the ramp below); everything else stays in the warm
+ * greys. New code should prefer the semantic names at the bottom (`text-ink`,
  * `border-line`, `bg-card`).
  *
- * Status colours are deliberately untouched. Green, amber and red already mean
- * one thing each in this product, and they are now the only colour there is. */
+ * Status colours are deliberately untouched. Green, amber and red mean one
+ * thing each in this product, and apart from the teal they are the only
+ * colour there is. */
 @theme {
   --color-white: #FFFFFF;
 
@@ -46,19 +46,22 @@
   --color-gray-900: #0E1116;
   --color-gray-950: #08090B;
 
-  /* The action ramp, in ink. 700 is the primary button; 800 is its hover, a
-     step *lighter* because nothing is darker than the button itself. */
-  --color-teal-50:  #F6F6F4;
-  --color-teal-100: #E7E7E4;
-  --color-teal-200: #D4D5D1;
-  --color-teal-300: #A4A7AB;
-  --color-teal-400: #8A8E94;
-  --color-teal-500: #50545B;
-  --color-teal-600: #3B3F45;
-  --color-teal-700: #0E1116;
-  --color-teal-800: #2A2E35;
-  --color-teal-900: #0E1116;
-  --color-teal-950: #08090B;
+  /* The action ramp. Under "Instrument, refined" (December 2026) it is a real
+     teal again: the one brand colour, used where the codebase means "press me",
+     such as the primary button, a link, the selected tab or a chosen answer.
+     700 is the button (5.5:1 with white text), and 800 is its hover. Everything
+     else stays in the warm greys. */
+  --color-teal-50:  #F3FAF9;
+  --color-teal-100: #E6F2F0;
+  --color-teal-200: #C9E6E1;
+  --color-teal-300: #99CFC6;
+  --color-teal-400: #5FB0A4;
+  --color-teal-500: #2B8F82;
+  --color-teal-600: #137C70;
+  --color-teal-700: #0F766E;
+  --color-teal-800: #115E59;
+  --color-teal-900: #134E4A;
+  --color-teal-950: #042F2E;
 
   /* Kept so older class names still resolve; the navy chrome is gone. */
   --color-navy-50:  #F6F6F4;
@@ -89,9 +92,10 @@
   --color-ink-2:     #3B3F45;
   --color-muted:     #62666D;
 
-  /* One family. `font-serif` is kept as a name so existing headings do not all
-     need touching, but it resolves to the same grotesk as the body. */
-  --font-serif: var(--font-hanken), "Helvetica Neue", Arial, sans-serif;
+  /* Two families: a serif for titles and a sans for everything else. The
+     pairing follows Claude's interface; the fonts are the free Google stand-ins
+     loaded in layout.tsx. */
+  --font-serif: var(--font-display), Georgia, "Times New Roman", serif;
 }
 
 :root {
@@ -103,16 +107,27 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-hanken);
+  --font-sans: var(--font-sans-app);
   --font-mono: var(--font-geist-mono);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-hanken), "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-sans-app), system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Page and card titles are set in the serif at a moderate weight. This rule is
+   deliberately outside any layer: unlayered styles win over Tailwind's
+   utilities, so the many `font-semibold` and tracking classes already on
+   headings across the app give way to it without touching each file. Size
+   still comes from each heading's own class. */
+h1, h2 {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 .tabular-nums {
@@ -127,9 +142,10 @@ a, button {
   transition-duration: 150ms;
 }
 
-/* A visible focus ring on every control, in ink, for anyone on a keyboard. */
+/* A visible focus ring on every control, in the brand teal, for anyone on a
+   keyboard. */
 :focus-visible {
-  outline: 2px solid #0E1116;
+  outline: 2px solid #0F766E;
   outline-offset: 2px;
 }
 

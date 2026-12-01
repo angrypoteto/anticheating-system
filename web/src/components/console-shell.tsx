@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { classesEnabled } from "@/lib/settings";
+import { liveExamCount } from "@/lib/live-exams";
 import { AdminNav } from "@/app/admin/nav";
 import { TeacherNav } from "@/app/teacher/nav";
 
@@ -23,21 +24,19 @@ export async function ConsoleShell({
   email: string;
   children: React.ReactNode;
 }) {
-  const useClasses = await classesEnabled();
-
   const supabase = await createClient();
-  const { data: profile } = await supabase
-    .from("users")
-    .select("full_name")
-    .eq("email", email)
-    .maybeSingle();
+  const [useClasses, live, { data: profile }] = await Promise.all([
+    classesEnabled(),
+    liveExamCount(),
+    supabase.from("users").select("full_name").eq("email", email).maybeSingle(),
+  ]);
 
   return (
     <div className="flex min-h-screen flex-col bg-gray-50 lg:flex-row">
       {role === "ADMIN" ? (
-        <AdminNav email={email} name={profile?.full_name ?? null} useClasses={useClasses} />
+        <AdminNav email={email} name={profile?.full_name ?? null} useClasses={useClasses} live={live} />
       ) : (
-        <TeacherNav email={email} name={profile?.full_name ?? null} useClasses={useClasses} />
+        <TeacherNav email={email} name={profile?.full_name ?? null} useClasses={useClasses} live={live} />
       )}
       <div className="min-w-0 flex-1 bg-gray-50">
         <div className="p-6 lg:px-10 lg:pt-7.5 lg:pb-11">{children}</div>

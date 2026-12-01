@@ -3,13 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Plus, Search, type LucideIcon } from "lucide-react";
 import { ShieldMark } from "@/components/auth-shell";
+import { CommandPalette } from "@/components/command-palette";
 
 export type NavLink = {
   href: string;
   label: string;
   exact?: boolean;
+  icon?: LucideIcon;
   tag?: string;
+  /** "live" paints the tag as a green pill: something is happening right now. */
+  tagTone?: "warn" | "live";
   /**
    * Other paths this destination owns.
    *
@@ -48,14 +53,35 @@ export function ConsoleNav({
   role,
   name,
   email,
+  newExamHref,
 }: {
   groups: NavGroup[];
   /** "Administrator", "Instructor", "Student" — shown under the name. */
   role?: string;
   name?: string | null;
   email: string;
+  /** Where the one "New exam" button goes; no button when absent. */
+  newExamHref?: string;
 }) {
   const pathname = usePathname();
+
+  /**
+   * The search box. Ctrl+K (⌘K on a Mac) opens it from anywhere in the
+   * console; the button in the rail does the same for anyone who does not
+   * know the shortcut.
+   */
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearching((s) => !s);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  const destinations = groups.flatMap((g) => g.links.map((l) => ({ label: l.label, href: l.href })));
   /**
    * Which page the menu was opened on, rather than whether it is open.
    *
@@ -148,8 +174,31 @@ export function ConsoleNav({
 
       <nav
         id="console-rail"
-        className={`flex-1 flex-col gap-5.5 px-3.5 pt-4 pb-4 lg:flex lg:pt-6 ${open ? "flex" : "hidden"}`}
+        className={`flex-1 flex-col gap-5.5 px-3.5 pt-4 pb-4 lg:flex lg:pt-4 ${open ? "flex" : "hidden"}`}
       >
+        <div className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={() => setSearching(true)}
+            className="flex h-10 items-center gap-2 rounded-[10px] border border-gray-200 bg-gray-50 px-2.5 text-left text-[13.5px] text-gray-500 hover:border-gray-300 hover:text-gray-700"
+          >
+            <Search className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="flex-1">Search exams, students</span>
+            <kbd className="hidden rounded-md border border-gray-200 bg-white px-1.5 font-sans text-[11.5px] lg:inline">
+              Ctrl K
+            </kbd>
+          </button>
+          {newExamHref ? (
+            <Link
+              href={newExamHref}
+              className="flex h-10 items-center justify-center gap-2 rounded-[10px] bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.4} aria-hidden />
+              New exam
+            </Link>
+          ) : null}
+        </div>
+
         {groups.map((group) => (
           <div key={group.label} className="flex flex-col gap-0.5">
             <div className="px-2.5 pb-1.5 text-[12.5px] font-medium text-gray-400">
@@ -157,23 +206,35 @@ export function ConsoleNav({
             </div>
             {group.links.map((l) => {
               const active = isActive(l);
+              const Icon = l.icon;
               return (
                 <Link
                   key={l.href}
                   href={l.href}
                   aria-current={active ? "page" : undefined}
                   // 44px on a phone: the floor for something a thumb has to hit.
-                  className={`flex min-h-11 items-center justify-between gap-2 rounded-[7px] px-2.5 text-sm lg:min-h-[34px] ${
+                  className={`flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 text-sm lg:min-h-9 ${
                     active
                       ? "bg-gray-100 font-semibold text-gray-900"
                       : "text-gray-700 hover:bg-gray-50 hover:text-gray-900"
                   }`}
                 >
-                  {l.label}
+                  {Icon ? (
+                    <Icon
+                      className={`h-4.5 w-4.5 shrink-0 ${active ? "text-teal-700" : "text-gray-500"}`}
+                      strokeWidth={1.8}
+                      aria-hidden
+                    />
+                  ) : null}
+                  <span className="flex-1">{l.label}</span>
                   {l.tag ? (
-                    <span className="text-xs font-semibold tabular-nums text-amber-800">
-                      {l.tag}
-                    </span>
+                    l.tagTone === "live" ? (
+                      <span className="rounded-full bg-green-50 px-2 py-px text-xs font-semibold tabular-nums text-green-700">
+                        {l.tag}
+                      </span>
+                    ) : (
+                      <span className="text-xs font-semibold tabular-nums text-amber-800">{l.tag}</span>
+                    )
                   ) : null}
                 </Link>
               );
@@ -236,6 +297,10 @@ export function ConsoleNav({
           </div>
         </div>
       </details>
+
+      {searching ? (
+        <CommandPalette onClose={() => setSearching(false)} destinations={destinations} />
+      ) : null}
     </aside>
   );
 }

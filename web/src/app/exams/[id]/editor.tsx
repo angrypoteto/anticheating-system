@@ -217,8 +217,10 @@ export function QuestionEditor({
               return (
                 <li
                   key={i}
-                  className={`flex items-center gap-2.5 rounded-lg border py-1.5 pr-1.5 pl-3 transition ${
-                    right ? "border-green-300 bg-green-50" : "border-gray-200 bg-white"
+                  // The choice's text box draws no outline of its own, so the
+                  // whole row shows where the cursor is.
+                  className={`flex items-center gap-2.5 rounded-lg border py-1.5 pr-1.5 pl-3 transition focus-within:ring-3 focus-within:ring-teal-700/15 ${
+                    right ? "border-green-300 bg-green-50" : "border-gray-200 bg-white focus-within:border-teal-700"
                   }`}
                 >
                   <input

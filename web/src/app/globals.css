@@ -143,10 +143,18 @@ a, button {
 }
 
 /* A visible focus ring on every control, in the brand teal, for anyone on a
-   keyboard. */
-:focus-visible {
-  outline: 2px solid #0F766E;
-  outline-offset: 2px;
+   keyboard.
+
+   In the base layer, so it is a default and not a rule: a control that draws
+   its own focus (a text field's teal border and glow, the search box that is
+   already the focus of its dialog) says `outline-none` and that wins. Outside
+   any layer it beat every utility, and the search field wore a hard teal box
+   on top of its own styling. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid #0F766E;
+    outline-offset: 2px;
+  }
 }
 
 /* The screenshot shield. The runner sets data-shield on <html> the moment the

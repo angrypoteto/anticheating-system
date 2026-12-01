@@ -77,6 +77,26 @@ export function nextBudget(used: number, detail: string): number | null {
 }
 
 /**
+ * A provider's error as a short status, for a line in a list (system health,
+ * the keys page). Never the raw reply: that is a paragraph of JSON, repeated
+ * once per key, which buried the page it was on. The raw text stays available
+ * as a tooltip for whoever needs the detail.
+ */
+export function shortProviderError(raw: string): string {
+  const s = raw.toLowerCase();
+  if (/tokens per minute|tpm/.test(s)) return "Over the per-minute word limit";
+  if (/413|too large|context length|maximum context/.test(s)) return "Request too large";
+  if (/rate limit|429|quota/.test(s)) return "Rate-limited (429)";
+  if (/503|overloaded|unavailable|busy/.test(s)) return "Provider busy (503), usually clears in a minute";
+  if (/401|403|api key|unauthor|permission denied/.test(s)) return "Key refused, check it";
+  if (/404|not found/.test(s)) return "Model not found";
+  if (/abort|timed out|timeout|etimedout/.test(s)) return "Took too long to answer";
+  // Something else: its first words, with the JSON stripped away.
+  const plain = raw.replace(/[{}[\]"]/g, " ").replace(/\s+/g, " ").trim();
+  return plain.length > 60 ? `${plain.slice(0, 57)}…` : plain;
+}
+
+/**
  * A provider's error, in words a teacher can act on.
  *
  * The raw reply is a wall of JSON with an organisation id in it; shown in red

@@ -169,7 +169,7 @@ export function CardLink({ href, children }: { href: string; children: React.Rea
   return (
     <Link
       href={href}
-      className="shrink-0 text-[13.5px] font-semibold text-teal-700 hover:text-teal-800"
+      className="shrink-0 text-[13.5px] font-semibold whitespace-nowrap text-teal-700 hover:text-teal-800"
     >
       {children}
     </Link>
@@ -181,7 +181,7 @@ export function PrimaryAction({ href, children }: { href: string; children: Reac
   return (
     <Link
       href={href}
-      className="inline-flex h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
+      className="inline-flex h-[38px] shrink-0 items-center gap-2 rounded-[10px] bg-teal-700 px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-teal-800"
     >
       {children}
     </Link>

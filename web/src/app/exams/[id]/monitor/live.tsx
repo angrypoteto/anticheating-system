@@ -349,7 +349,7 @@ export function LiveMonitor({
                 type="button"
                 aria-pressed={on}
                 onClick={() => setFilter(f.id)}
-                className={`flex h-9 items-center gap-2 rounded-full border px-3.5 text-[13.5px] ${
+                className={`flex h-9 items-center gap-2 rounded-full border px-3.5 text-[13.5px] whitespace-nowrap ${
                   on
                     ? urgent
                       ? "border-amber-600 bg-amber-50 font-semibold text-amber-900"
@@ -665,7 +665,7 @@ function StudentPanel({
       : null;
 
   const button =
-    "inline-flex h-9.5 flex-1 items-center justify-center rounded-[10px] border border-gray-200 bg-white px-3 text-[13.5px] font-semibold text-gray-900 hover:border-gray-400 disabled:opacity-50";
+    "inline-flex h-9.5 flex-1 items-center justify-center rounded-[10px] border border-gray-200 bg-white px-3 text-[13.5px] font-semibold whitespace-nowrap text-gray-900 hover:border-gray-400 disabled:opacity-50";
 
   return (
     <div className="flex flex-col">
@@ -754,7 +754,7 @@ function StudentPanel({
                   className={button}
                   title={`Can answer until ${clockTime(openUntil.toISOString())}`}
                 >
-                  {extending ? "…" : "Take back the extra hour"}
+                  {extending ? "…" : "Remove extra hour"}
                 </button>
               ) : (
                 <button
@@ -763,7 +763,7 @@ function StudentPanel({
                   className={button}
                   title="Lets this student answer even after the exam closes"
                 >
-                  {extending ? "…" : "Give an extra hour"}
+                  {extending ? "…" : "Add an hour"}
                 </button>
               )}
             </form>
@@ -773,7 +773,7 @@ function StudentPanel({
               <button
                 type="submit"
                 disabled={pending}
-                className="inline-flex h-9.5 flex-1 items-center justify-center rounded-[10px] bg-gray-900 px-3 text-[13.5px] font-semibold text-white hover:bg-gray-700 disabled:opacity-50"
+                className="inline-flex h-9.5 flex-1 items-center justify-center rounded-[10px] bg-gray-900 px-3 text-[13.5px] font-semibold whitespace-nowrap text-white hover:bg-gray-700 disabled:opacity-50"
               >
                 {pending ? "…" : "Hand in paper"}
               </button>
@@ -876,9 +876,10 @@ function ClearAllFlags({ examId, open }: { examId: string; open: number }) {
       <button
         type="submit"
         disabled={pending}
-        className="h-9 rounded-[10px] border border-gray-200 px-3 text-[13px] font-medium text-gray-700 hover:border-gray-400 disabled:opacity-50"
+        className="h-9 rounded-[10px] border border-gray-200 px-3 text-[13px] font-medium whitespace-nowrap text-gray-700 hover:border-gray-400 disabled:opacity-50"
+        title="Every open warning stays on record, crossed out, and stops counting"
       >
-        {pending ? "Setting aside…" : `Set aside all ${open} warning${open === 1 ? "" : "s"}`}
+        {pending ? "Setting aside…" : `Set aside all (${open})`}
       </button>
       {state.error ? (
         <span role="alert" className="text-sm text-red-600">

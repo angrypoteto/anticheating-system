@@ -84,8 +84,8 @@ export function ProtectionPicker({
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-3 text-[13px]">
-        <Link href={settingsHref} className="font-semibold text-teal-700 hover:text-teal-800">
-          Customise each safeguard
+        <Link href={settingsHref} className="font-semibold whitespace-nowrap text-teal-700 hover:text-teal-800">
+          Customise
         </Link>
         <span role="status" className={message?.ok === false ? "text-red-700" : "text-green-700"}>
           {pending ? <span className="text-gray-500">Saving…</span> : message?.text}

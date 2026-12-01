@@ -233,7 +233,7 @@ export default async function ExamEditorPage({
               <Link
                 href={`/exams/${exam.id}/demo`}
                 target="_blank"
-                className="inline-flex h-[38px] items-center rounded-[10px] border border-gray-200 bg-white px-3.5 text-sm font-medium text-gray-700 hover:border-gray-400 hover:text-gray-900"
+                className="inline-flex h-[38px] items-center rounded-[10px] border border-gray-200 bg-white px-3.5 text-sm font-medium whitespace-nowrap text-gray-700 hover:border-gray-400 hover:text-gray-900"
               >
                 Preview as student
               </Link>
@@ -263,17 +263,17 @@ export default async function ExamEditorPage({
                 <div className="flex flex-wrap gap-2">
                   <a
                     href="#add-question"
-                    className="inline-flex h-[38px] items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-3.5 text-sm font-semibold text-gray-900 hover:border-gray-400"
+                    className="inline-flex h-[38px] items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-3.5 text-sm font-semibold whitespace-nowrap text-gray-900 hover:border-gray-400"
                   >
                     <Plus className="h-4 w-4" aria-hidden />
                     Write a question
                   </a>
                   <Link
                     href={`/exams/${exam.id}/generate`}
-                    className="inline-flex h-[38px] items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-3.5 text-sm font-semibold text-gray-900 hover:border-gray-400"
+                    className="inline-flex h-[38px] items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-3.5 text-sm font-semibold whitespace-nowrap text-gray-900 hover:border-gray-400"
                   >
                     <Sparkles className="h-4 w-4 text-teal-700" aria-hidden />
-                    Generate from a lesson file
+                    Generate from a file
                   </Link>
                 </div>
               ) : null}

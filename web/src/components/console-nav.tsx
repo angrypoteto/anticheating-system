@@ -188,11 +188,16 @@ export function ConsoleNav({
           <button
             type="button"
             onClick={() => setSearching(true)}
+            aria-label="Search exams, students and pages"
             className="flex h-10 items-center gap-2 rounded-[10px] border border-gray-200 bg-gray-50 px-2.5 text-left text-[13.5px] text-gray-500 hover:border-gray-300 hover:text-gray-700"
           >
             <Search className="h-4 w-4 shrink-0" aria-hidden />
-            <span className="flex-1">Search exams, students</span>
-            <kbd className="hidden rounded-md border border-gray-200 bg-white px-1.5 font-sans text-[11.5px] lg:inline">
+            {/* Short on purpose: a label that wraps makes the box taller. The
+                full description is the accessible name and the tooltip. */}
+            <span className="min-w-0 flex-1 truncate whitespace-nowrap" title="Search exams, students and pages">
+              Search…
+            </span>
+            <kbd className="hidden shrink-0 rounded-md border border-gray-200 bg-white px-1.5 font-sans text-[11.5px] whitespace-nowrap lg:inline">
               Ctrl K
             </kbd>
           </button>
@@ -200,7 +205,7 @@ export function ConsoleNav({
           {newExamHref ? (
             <Link
               href={newExamHref}
-              className="flex h-10 items-center justify-center gap-2 rounded-[10px] bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800"
+              className="flex h-10 items-center justify-center gap-2 rounded-[10px] bg-teal-700 text-sm font-semibold whitespace-nowrap text-white hover:bg-teal-800"
             >
               <Plus className="h-4 w-4" strokeWidth={2.4} aria-hidden />
               New exam
@@ -235,7 +240,9 @@ export function ConsoleNav({
                       aria-hidden
                     />
                   ) : null}
-                  <span className="flex-1">{l.label}</span>
+                  <span className="min-w-0 flex-1 truncate whitespace-nowrap" title={l.label}>
+                    {l.label}
+                  </span>
                   {l.tag ? (
                     l.tagTone === "live" ? (
                       <span className="rounded-full bg-green-50 px-2 py-px text-xs font-semibold tabular-nums text-green-700">

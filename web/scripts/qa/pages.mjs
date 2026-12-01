@@ -163,7 +163,9 @@ try {
   const monitor = await page(teacher, `/exams/${exam.id}/monitor`);
   t(monitor.text.includes("Juan Dela Cruz"), "monitor", "the monitor names the student");
   t(!monitor.text.includes(alice.email), "monitor", "and does not fall back to their email address");
-  t(monitor.text.includes("How each question went"), "monitor", "per-question analysis is present");
+  // Per-question analysis moved to the Results tab when the monitor was split.
+  const results = await page(teacher, `/exams/${exam.id}/monitor?view=results`);
+  t(results.text.includes("How each question went"), "monitor", "per-question analysis is on the Results tab");
 
   const examPage = await page(teacher, `/exams/${exam.id}?tab=students`);
   t(examPage.text.includes("Who it is for"), "roster", "the roster panel is on the exam page");

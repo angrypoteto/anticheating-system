@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { PROVIDER_PRESETS, presetFor } from "@/lib/ai/providers";
 import { PasswordInput } from "@/components/password-input";
+import { shortProviderError } from "@/lib/ai/fit";
 import {
   addKey,
   deleteKey,
@@ -184,8 +185,9 @@ export function KeyRow({
             </span>
           </p>
           {lastError ? (
-            <p className="mt-1 max-w-xl text-xs text-amber-700 dark:text-amber-400">
-              last error: {lastError}
+            // The short reason; the provider's full reply is the tooltip.
+            <p title={lastError} className="mt-1 max-w-xl truncate text-xs text-amber-700">
+              Last error: {shortProviderError(lastError)}
             </p>
           ) : null}
         </div>

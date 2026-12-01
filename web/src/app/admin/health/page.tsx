@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Card, Empty, FactRow, FactValue, PageHeader, Pill, Stat, Stats } from "../ui";
 import { requireRole } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { shortProviderError } from "@/lib/ai/fit";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,17 @@ export default async function HealthPage() {
   const disabled = (accounts.data ?? []).filter((u) => u.status !== "ACTIVE").length;
 
   const keyProblems = (keys.data ?? []).filter((k) => k.last_error);
+  // Five keys failing for the same reason is one problem, not five paragraphs.
+  const problemGroups = [
+    ...keyProblems
+      .reduce((m, k) => {
+        const reason = shortProviderError(k.last_error!);
+        const g = m.get(reason) ?? { reason, labels: [] as string[], raw: k.last_error! };
+        g.labels.push(k.label);
+        return m.set(reason, g);
+      }, new Map<string, { reason: string; labels: string[]; raw: string }>())
+      .values(),
+  ].map((g) => ({ ...g, labels: g.labels.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) }));
   const activeKeys = (keys.data ?? []).filter((k) => k.status === "ACTIVE").length;
 
   const lastBackup = backups.data?.[0];
@@ -98,10 +110,12 @@ export default async function HealthPage() {
             <Count n={keyProblems.length} warn={keyProblems.length > 0} />
           </FactRow>
           {keyProblems.length || activeKeys === 0 ? (
-            <div className="space-y-1 border-t border-gray-100 px-5 py-3 text-[12.5px] text-amber-800">
-              {keyProblems.map((k) => (
-                <p key={k.label}>
-                  {k.label}: {k.last_error}
+            <div className="space-y-1.5 border-t border-gray-100 px-5 py-3 text-[12.5px] text-amber-800">
+              {/* One short line per kind of problem, naming the keys that have
+                  it. The provider's full reply is the line's tooltip. */}
+              {problemGroups.map((g) => (
+                <p key={g.reason} title={g.raw} className="truncate">
+                  <span className="font-semibold">{g.labels.join(", ")}:</span> {g.reason}
                 </p>
               ))}
               {activeKeys === 0 ? (

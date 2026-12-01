@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { login, type LoginState } from "./actions";
 import { authButton, authField, authLabel } from "@/components/auth-shell";
+import { PasswordInput } from "@/components/password-input";
 
 export function LoginForm({ next }: { next?: string }) {
   const [state, formAction, pending] = useActionState<LoginState, FormData>(
@@ -31,10 +32,9 @@ export function LoginForm({ next }: { next?: string }) {
         <label htmlFor="password" className={authLabel}>
           Password
         </label>
-        <input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
           className={authField}

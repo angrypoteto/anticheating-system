@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { PROVIDER_PRESETS, presetFor } from "@/lib/ai/providers";
+import { PasswordInput } from "@/components/password-input";
 import {
   addKey,
   deleteKey,
@@ -61,10 +62,9 @@ export function AddKeyForm() {
 
         <div>
           <label htmlFor="secret" className={label}>API key</label>
-          <input
+          <PasswordInput
             id="secret"
             name="secret"
-            type="password"
             autoComplete="off"
             required
             className={field}

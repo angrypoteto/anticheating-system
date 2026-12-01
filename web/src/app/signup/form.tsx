@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { signup, type SignupState } from "./actions";
 import { authButton, authField, authLabel } from "@/components/auth-shell";
+import { PasswordInput } from "@/components/password-input";
 
 export type PickableSection = { id: string; label: string; instructor: string | null };
 
@@ -62,10 +63,9 @@ export function SignupForm({
         <label htmlFor="password" className={authLabel}>
           Password
         </label>
-        <input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="new-password"
           minLength={8}
           required
@@ -80,10 +80,9 @@ export function SignupForm({
         <label htmlFor="confirm" className={authLabel}>
           Confirm password
         </label>
-        <input
+        <PasswordInput
           id="confirm"
           name="confirm"
-          type="password"
           autoComplete="new-password"
           required
           className={authField}

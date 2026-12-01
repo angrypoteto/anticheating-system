@@ -39,7 +39,7 @@ export async function ConsoleShell({
         <TeacherNav email={email} name={profile?.full_name ?? null} useClasses={useClasses} live={live} />
       )}
       <div className="min-w-0 flex-1 bg-gray-50">
-        <div className="p-6 lg:px-10 lg:pt-7.5 lg:pb-11">{children}</div>
+        <div className="animate-page-in p-6 lg:px-10 lg:pt-7.5 lg:pb-11">{children}</div>
       </div>
     </div>
   );

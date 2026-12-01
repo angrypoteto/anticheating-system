@@ -134,12 +134,71 @@ h1, h2 {
   font-variant-numeric: tabular-nums;
 }
 
-/* Colour changes only. Nothing on a console lifts, slides or scales when the
-   pointer passes over it — motion is kept for things that actually changed. */
-a, button {
-  transition-property: color, background-color, border-color, text-decoration-color;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 150ms;
+/* Motion: calm, and flowing rather than snapping.
+
+   One easing curve everywhere, a long soft ease-out that starts quickly and
+   settles gently, so every movement in the product feels like the same hand.
+   Things glide into place: pages rise a few pixels as they fade in, dialogs
+   grow from just under full size, the monitor's student panel slides in from
+   the side, and hovers and focus rings ease rather than switch. Nothing
+   bounces, and nothing moves that did not change.
+
+   All of it is off for anyone who asks their system for reduced motion (the
+   rule at the bottom of this file). */
+@theme {
+  --ease-flow: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-page-in: page-in 420ms var(--ease-flow) both;
+  --animate-fade-in: fade-in 220ms var(--ease-flow) both;
+  --animate-pop-in: pop-in 260ms var(--ease-flow) both;
+  --animate-slide-in: slide-in 360ms var(--ease-flow) both;
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+
+  @keyframes page-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateX(14px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes shimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+  }
+}
+
+/* Every link, button and field eases its colours, borders, shadows and rings.
+   In the base layer, so a component that wants its own transition can say so. */
+@layer base {
+  a, button, input, select, textarea, label, summary {
+    transition-property: color, background-color, border-color, box-shadow, opacity,
+      text-decoration-color, transform;
+    transition-timing-function: var(--ease-flow);
+    transition-duration: 220ms;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* A placeholder block while a page loads: the warm grey of the product with a
+   soft band of light passing over it, so a wait reads as "on its way" rather
+   than "stuck". */
+.skeleton {
+  border-radius: 8px;
+  background-color: #F2F2EF;
+  background-image: linear-gradient(90deg, #F2F2EF 0%, #F2F2EF 30%, #FAFAF9 50%, #F2F2EF 70%, #F2F2EF 100%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
 }
 
 /* A visible focus ring on every control, in the brand teal, for anyone on a
@@ -174,6 +233,9 @@ html[data-shield="on"] [data-exam-shield] {
   *, *::before, *::after {
     transition-duration: 0ms !important;
     animation-duration: 0ms !important;
+  }
+  html {
+    scroll-behavior: auto;
   }
 }
 

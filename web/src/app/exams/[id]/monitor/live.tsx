@@ -332,7 +332,7 @@ export function LiveMonitor({
       {toast ? (
         <div
           role="status"
-          className="fixed top-6 right-6 z-50 rounded-[10px] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg"
+          className="animate-pop-in fixed top-6 right-6 z-50 rounded-[10px] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg"
         >
           {toast}
         </div>
@@ -668,7 +668,8 @@ function StudentPanel({
     "inline-flex h-9.5 flex-1 items-center justify-center rounded-[10px] border border-gray-200 bg-white px-3 text-[13.5px] font-semibold whitespace-nowrap text-gray-900 hover:border-gray-400 disabled:opacity-50";
 
   return (
-    <div className="flex flex-col">
+    // Keyed by sitting in the parent, so each student slides in fresh.
+    <div className="animate-slide-in flex flex-col">
       <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4">
         <div className="min-w-0">
           <h2 className="truncate text-[18px] text-gray-900">

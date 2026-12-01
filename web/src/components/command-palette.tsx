@@ -138,7 +138,9 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-gray-900/30 px-4 pt-[12vh]"
+      // The page behind goes soft and a little darker, so the search box is
+      // the one sharp thing on screen.
+      className="animate-fade-in fixed inset-0 z-50 flex items-start justify-center bg-gray-900/25 px-4 pt-[12vh] backdrop-blur-md"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -147,7 +149,7 @@ export function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-label="Search"
-        className="w-full max-w-xl overflow-hidden rounded-[14px] border border-gray-200 bg-white shadow-[0_24px_48px_-16px_rgba(14,17,22,0.35)]"
+        className="animate-pop-in w-full max-w-xl overflow-hidden rounded-[14px] border border-gray-200 bg-white shadow-[0_24px_48px_-16px_rgba(14,17,22,0.35)]"
       >
         <div className="flex items-center gap-2.5 border-b border-gray-100 px-4">
           <Search className="h-4.5 w-4.5 shrink-0 text-gray-500" aria-hidden />

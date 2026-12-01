@@ -137,7 +137,7 @@ export default async function Home() {
     <div className="flex min-h-screen flex-col bg-gray-50 lg:flex-row">
       <StudentNav email={profile.email!} name={profile.full_name} />
       <div className="min-w-0 flex-1 bg-gray-50">
-        <div className="mx-auto max-w-5xl px-6 pt-8 pb-12 sm:px-10">
+        <div className="animate-page-in mx-auto max-w-5xl px-6 pt-8 pb-12 sm:px-10">
           <h1 className="text-[28px] leading-tight text-gray-900 sm:text-[32px]">
             {firstName ? `${partOfDay}, ${firstName}` : partOfDay}
           </h1>

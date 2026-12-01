@@ -52,7 +52,10 @@ export async function proxy(request: NextRequest) {
     path === "/login" ||
     path === "/signup" ||
     path.startsWith("/auth") ||
-    path.startsWith("/e/");
+    path.startsWith("/e/") ||
+    // Called by Vercel's scheduler, which is never signed in; the route checks
+    // its own secret.
+    path === "/api/keep-alive";
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();

@@ -26,7 +26,7 @@ export default async function KeysPage() {
         subtitle={`${activeCount} active. Generation tries each active key in turn, moving to the next when one is rate-limited — which is why it is worth adding several.`}
       />
 
-        <section className="rounded-xl border border-gray-200 bg-white p-5">
+        <section className="rounded-[14px] border border-gray-200 bg-white p-5">
           <h2 className="text-[15px] font-semibold text-gray-900">
             Add a key
           </h2>
@@ -38,7 +38,7 @@ export default async function KeysPage() {
           <AddKeyForm />
         </section>
 
-        <section className="rounded-xl border border-gray-200 bg-white">
+        <section className="rounded-[14px] border border-gray-200 bg-white">
           <div className="border-b border-gray-100 px-5 py-4">
             <h2 className="text-[15px] font-semibold text-gray-900">
               Stored keys

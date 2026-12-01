@@ -238,7 +238,7 @@ export default async function TeacherStudentsPage() {
                         Still to sit: {a.missing.join(", ")}
                       </p>
                     ) : null}
-                    <Link href={`/students/${a.student.id}`} className="inline-flex h-8 items-center rounded-lg bg-gray-900 px-3 text-[13px] font-medium text-white hover:bg-gray-700">
+                    <Link href={`/students/${a.student.id}`} className="inline-flex h-8 items-center rounded-[10px] bg-teal-700 px-3 text-[13px] font-medium text-white hover:bg-teal-800">
                       Exams, scores and answers
                     </Link>
                   </div>

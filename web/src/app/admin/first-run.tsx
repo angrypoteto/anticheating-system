@@ -50,7 +50,7 @@ export function FirstRun({
         </div>
         <Link
           href={action.href}
-          className="inline-flex h-[46px] shrink-0 items-center rounded-lg bg-gray-900 px-6 text-[15px] font-medium text-white hover:bg-gray-700"
+          className="inline-flex h-[46px] shrink-0 items-center rounded-[10px] bg-teal-700 px-6 text-[15px] font-medium text-white hover:bg-teal-800"
         >
           {action.label}
         </Link>

@@ -54,6 +54,7 @@ export function ConsoleNav({
   name,
   email,
   newExamHref,
+  search = true,
 }: {
   groups: NavGroup[];
   /** "Administrator", "Instructor", "Student" — shown under the name. */
@@ -62,6 +63,11 @@ export function ConsoleNav({
   email: string;
   /** Where the one "New exam" button goes; no button when absent. */
   newExamHref?: string;
+  /**
+   * Offer the Ctrl+K search. Off for students: it finds exam editors and
+   * student records, neither of which a student can open.
+   */
+  search?: boolean;
 }) {
   const pathname = usePathname();
 
@@ -72,6 +78,7 @@ export function ConsoleNav({
    */
   const [searching, setSearching] = useState(false);
   useEffect(() => {
+    if (!search) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -80,7 +87,7 @@ export function ConsoleNav({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [search]);
   const destinations = groups.flatMap((g) => g.links.map((l) => ({ label: l.label, href: l.href })));
   /**
    * Which page the menu was opened on, rather than whether it is open.
@@ -176,7 +183,8 @@ export function ConsoleNav({
         id="console-rail"
         className={`flex-1 flex-col gap-5.5 px-3.5 pt-4 pb-4 lg:flex lg:pt-4 ${open ? "flex" : "hidden"}`}
       >
-        <div className="flex flex-col gap-2.5">
+        <div className={`flex flex-col gap-2.5 ${search || newExamHref ? "" : "hidden"}`}>
+          {search ? (
           <button
             type="button"
             onClick={() => setSearching(true)}
@@ -188,6 +196,7 @@ export function ConsoleNav({
               Ctrl K
             </kbd>
           </button>
+          ) : null}
           {newExamHref ? (
             <Link
               href={newExamHref}

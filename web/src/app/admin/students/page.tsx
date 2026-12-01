@@ -252,7 +252,7 @@ export default async function StudentsPage() {
                         {risk.average != null ? `${risk.average}%` : "—"}
                       </span>
                       <Pill tone={BAND_TONE[risk.band]}>{BAND_LABEL[risk.band]}</Pill>
-                      <Link href={`/students/${student.id}`} className="inline-flex h-8 items-center rounded-lg bg-gray-900 px-3 text-[13px] font-medium text-white hover:bg-gray-700">
+                      <Link href={`/students/${student.id}`} className="inline-flex h-8 items-center rounded-[10px] bg-teal-700 px-3 text-[13px] font-medium text-white hover:bg-teal-800">
                         Exams and answers
                       </Link>
                     </div>

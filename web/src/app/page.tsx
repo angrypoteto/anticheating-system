@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { isIncomplete, whatIsMissing } from "@/lib/onboarding";
 import { Landing } from "./landing";
-import { ConsoleNav } from "@/components/console-nav";
+import { StudentNav } from "@/components/student-nav";
 import { createClient } from "@/lib/supabase/server";
 import { classLabel } from "@/lib/classes";
 import { JoinClassForm } from "./join-class";
@@ -135,20 +135,10 @@ export default async function Home() {
 
   return (
     <div className="flex min-h-screen flex-col bg-gray-50 lg:flex-row">
-      <ConsoleNav
-        email={profile.email!}
-        name={profile.full_name}
-        role="Student"
-        groups={[
-          {
-            label: "Menu",
-            links: [{ href: "/", label: "Dashboard", exact: true }],
-          },
-        ]}
-      />
+      <StudentNav email={profile.email!} name={profile.full_name} />
       <div className="min-w-0 flex-1 bg-gray-50">
         <div className="mx-auto max-w-5xl px-6 pt-8 pb-12 sm:px-10">
-          <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-gray-900 sm:text-[30px]">
+          <h1 className="text-[28px] leading-tight text-gray-900 sm:text-[32px]">
             {firstName ? `${partOfDay}, ${firstName}` : partOfDay}
           </h1>
           <p className="mt-1.5 max-w-2xl text-[15px] text-gray-500">{standing}</p>

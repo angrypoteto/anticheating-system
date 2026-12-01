@@ -37,7 +37,7 @@ export default async function ExamsPage() {
           </div>
         </header>
 
-        <section className="rounded-xl border border-gray-200 bg-white">
+        <section className="rounded-[14px] border border-gray-200 bg-white">
           <div className="border-b border-gray-100 px-5 py-4">
             <h2 className="text-[15px] font-semibold text-gray-900">
               Your exams

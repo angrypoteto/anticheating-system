@@ -13,6 +13,10 @@ import { ExamWindow } from "./window";
 import { Roster, type RosterPerson } from "./roster";
 import { siteUrl } from "@/lib/site-url";
 import { classesEnabled } from "@/lib/settings";
+import { LEVELS, levelOf } from "@/lib/protection";
+import { Plus, Sparkles } from "lucide-react";
+import { ProtectionPicker } from "./protection";
+import { ExamBreadcrumb, ExamTabs } from "./workspace-tabs";
 
 // PostgREST returns this embed as an object (question_id is question_answers'
 // primary key, making it one-to-one) while supabase-js's inference types it as an
@@ -155,6 +159,12 @@ export default async function ExamEditorPage({
             : { word: "Open to students", tone: "border-green-200 bg-green-50 text-green-800" };
 
   const tabHref = (t: Tab) => (t === "questions" ? `/exams/${exam.id}` : `/exams/${exam.id}?tab=${t}`);
+  const level = levelOf(lockdown);
+  const levelName = LEVELS.find((l) => l.id === level)?.name ?? "Custom";
+  // With classes on, a paper reaches nobody until a class or a person is
+  // chosen. With classes off it goes to whoever has the link, so there is
+  // nothing to choose.
+  const studentsChosen = selectedClasses.length > 0 || onRoster.size > 0;
 
   // What is left before students can sit it, in the order it is done.
   const steps = [
@@ -165,6 +175,17 @@ export default async function ExamEditorPage({
       href: tabHref("settings"),
       action: "Change",
     },
+    { done: true, label: `Protection: ${levelName}` },
+    ...(useClasses
+      ? [
+          {
+            done: studentsChosen,
+            label: studentsChosen ? "Students chosen" : "No students chosen yet",
+            href: tabHref("students"),
+            action: studentsChosen ? "Change" : "Choose",
+          },
+        ]
+      : []),
     { done: published, label: published ? "Published" : "Publish it, using the button at the top" },
     {
       // Nothing can see a link being sent; somebody having started is the proof.
@@ -178,23 +199,17 @@ export default async function ExamEditorPage({
   return (
     <ConsoleShell role={me.role as string} email={me.email}>
       <div className="space-y-6">
-        <div>
-          <Link
-            href={me.role === "ADMIN" ? "/admin/exams" : "/teacher/exams"}
-            className="text-[13px] text-gray-500 hover:text-gray-900"
-          >
-            ← All exams &amp; quizzes
-          </Link>
-        </div>
+        <ExamBreadcrumb
+          listHref={me.role === "ADMIN" ? "/admin/exams" : "/teacher/exams"}
+          title={exam.title}
+        />
 
         <header className="flex flex-wrap items-start justify-between gap-5">
           <div className="min-w-0">
             {subjectName ? (
               <span className="mb-1.5 block text-[12.5px] font-medium text-accent">{subjectName}</span>
             ) : null}
-            <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-gray-900">
-              {exam.title}
-            </h1>
+            <h1 className="text-[28px] leading-tight text-gray-900">{exam.title}</h1>
             <p className="mt-2 flex flex-wrap items-center gap-2.5 text-sm text-gray-500">
               <span
                 className={`inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] font-medium ${status.tone}`}
@@ -218,17 +233,9 @@ export default async function ExamEditorPage({
               <Link
                 href={`/exams/${exam.id}/demo`}
                 target="_blank"
-                className="inline-flex h-[38px] items-center rounded-lg border border-gray-200 bg-white px-3.5 text-sm font-medium text-gray-700 hover:border-gray-400 hover:text-gray-900"
+                className="inline-flex h-[38px] items-center rounded-[10px] border border-gray-200 bg-white px-3.5 text-sm font-medium text-gray-700 hover:border-gray-400 hover:text-gray-900"
               >
-                Try it as a student
-              </Link>
-            ) : null}
-            {published || submitted || inProgress ? (
-              <Link
-                href={`/exams/${exam.id}/monitor`}
-                className="inline-flex h-[38px] items-center rounded-lg border border-gray-200 bg-white px-3.5 text-sm font-medium text-gray-700 hover:border-gray-400 hover:text-gray-900"
-              >
-                Watch live &amp; results
+                Preview as student
               </Link>
             ) : null}
             <PublishControls
@@ -242,37 +249,35 @@ export default async function ExamEditorPage({
           </div>
         </header>
 
-        <nav aria-label="Exam sections" className="-mx-1 overflow-x-auto border-b border-gray-200">
-          <ul className="flex min-w-max gap-1 px-1">
-            {TABS.map((t) => {
-              const on = t.id === tab;
-              return (
-                <li key={t.id}>
-                  <Link
-                    href={tabHref(t.id)}
-                    aria-current={on ? "page" : undefined}
-                    className={`-mb-px flex h-11 items-center gap-2 border-b-2 px-3 text-sm whitespace-nowrap ${
-                      on
-                        ? "border-gray-900 font-semibold text-gray-900"
-                        : "border-transparent text-gray-500 hover:text-gray-900"
-                    }`}
-                  >
-                    {t.label}
-                    {t.id === "questions" ? (
-                      <span className="rounded-full bg-gray-100 px-1.75 text-[12px] font-medium tabular-nums text-gray-600">
-                        {qs.length}
-                      </span>
-                    ) : null}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+        <ExamTabs
+          examId={exam.id}
+          current={tab}
+          questionCount={qs.length}
+          monitorReady={published || submitted + inProgress > 0}
+        />
 
         {tab === "questions" ? (
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <div className="space-y-4">
+              {!published ? (
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href="#add-question"
+                    className="inline-flex h-[38px] items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-3.5 text-sm font-semibold text-gray-900 hover:border-gray-400"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden />
+                    Write a question
+                  </a>
+                  <Link
+                    href={`/exams/${exam.id}/generate`}
+                    className="inline-flex h-[38px] items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-3.5 text-sm font-semibold text-gray-900 hover:border-gray-400"
+                  >
+                    <Sparkles className="h-4 w-4 text-teal-700" aria-hidden />
+                    Generate from a lesson file
+                  </Link>
+                </div>
+              ) : null}
+
               {published ? (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                   Students can see this exam, so its questions are locked. To change them, press{" "}
@@ -286,25 +291,12 @@ export default async function ExamEditorPage({
                 </p>
               ) : null}
 
-              <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+              <section className="overflow-hidden rounded-[14px] border border-gray-200 bg-white">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-3.5">
-                  <h2 className="text-[15px] font-semibold text-gray-900">Questions</h2>
-                  {!published ? (
-                    <Link
-                      href={`/exams/${exam.id}/generate`}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-900"
-                    >
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
-                        <path
-                          d="M12 3v3m0 12v3M3 12h3m12 0h3M6.3 6.3l2.1 2.1m7.2 7.2 2.1 2.1m0-11.4-2.1 2.1m-7.2 7.2-2.1 2.1"
-                          stroke="currentColor"
-                          strokeWidth="1.7"
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                      Generate with AI
-                    </Link>
-                  ) : null}
+                  <h2 className="text-[16px] text-gray-900">Questions</h2>
+                  <span className="text-[12.5px] text-gray-500">
+                    {published ? "Locked while students can see it" : "Click a choice to mark it correct"}
+                  </span>
                 </div>
 
                 {qs.length ? (
@@ -344,7 +336,7 @@ export default async function ExamEditorPage({
                 )}
 
                 {!published ? (
-                  <div className={qs.length ? "border-t border-gray-100" : ""}>
+                  <div id="add-question" className={`scroll-mt-6 ${qs.length ? "border-t border-gray-100" : ""}`}>
                     <AddQuestion examId={exam.id} first={!qs.length} />
                   </div>
                 ) : null}
@@ -353,9 +345,17 @@ export default async function ExamEditorPage({
 
             <div className="space-y-5 lg:sticky lg:top-8">
               {exam.status !== "ARCHIVED" ? (
-                <section className="rounded-xl border border-gray-200 bg-white">
-                  <h2 className="border-b border-gray-100 px-5 py-3.5 text-[15px] font-semibold text-gray-900">
-                    Getting it ready
+                <ProtectionPicker
+                  examId={exam.id}
+                  current={level}
+                  settingsHref={tabHref("settings")}
+                />
+              ) : null}
+
+              {exam.status !== "ARCHIVED" ? (
+                <section className="rounded-[14px] border border-gray-200 bg-white">
+                  <h2 className="border-b border-gray-100 px-5 py-3.5 text-[16px] text-gray-900">
+                    {published ? "Checklist" : "Ready to publish?"}
                   </h2>
                   <ol className="space-y-3 px-5 py-4">
                     {steps.map((s, i) => (
@@ -382,7 +382,7 @@ export default async function ExamEditorPage({
                               {" "}
                               <Link
                                 href={s.href}
-                                className="font-medium whitespace-nowrap text-gray-900 underline decoration-gray-300 underline-offset-[3px] hover:decoration-gray-900"
+                                className="font-semibold whitespace-nowrap text-teal-700 hover:text-teal-800"
                               >
                                 {s.action}
                               </Link>
@@ -395,8 +395,8 @@ export default async function ExamEditorPage({
                 </section>
               ) : null}
 
-              <section className="rounded-xl border border-gray-200 bg-white p-5">
-                <h2 className="text-[15px] font-semibold text-gray-900">What students see</h2>
+              <section className="rounded-[14px] border border-gray-200 bg-white p-5">
+                <h2 className="text-[16px] text-gray-900">What students see</h2>
                 <p className="mt-0.5 mb-4 text-[12.5px] text-gray-500">
                   One question at a time, in a different order for each student.
                 </p>

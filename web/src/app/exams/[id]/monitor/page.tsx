@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ExamBreadcrumb, ExamTabs } from "../workspace-tabs";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -57,16 +57,13 @@ export async function generateMetadata({
 
 export default async function MonitorPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ from?: string }>;
 }) {
   const me = await requireRole("INSTRUCTOR", "ADMIN");
   const { id } = await params;
-  // Opened from the exam list, going "back" means the list — not the editor
-  // you never visited. The editor's own link says where it came from.
-  const { from } = await searchParams;
+  // The breadcrumb leads back to the list and the tabs lead to the rest of
+  // the exam, so this page no longer needs to know where it was opened from.
   const supabase = await createClient();
 
   const { data: exam } = await supabase
@@ -210,31 +207,19 @@ export default async function MonitorPage({
   return (
     <ConsoleShell role={me.role as string} email={me.email}>
       <div className="space-y-6">
-        <div>
-          <Link
-            href={
-              from === "list"
-                ? me.role === "ADMIN"
-                  ? "/admin/exams"
-                  : "/teacher/exams"
-                : `/exams/${exam.id}`
-            }
-            className="text-[13px] text-gray-500 hover:text-gray-900"
-          >
-            {from === "list" ? "← Exams & quizzes" : "← Back to exam"}
-          </Link>
-        </div>
+        <ExamBreadcrumb
+          listHref={me.role === "ADMIN" ? "/admin/exams" : "/teacher/exams"}
+          title={exam.title}
+        />
 
-        <header className="flex flex-wrap items-start justify-between gap-6 border-b border-gray-200 pb-5">
+        <header className="flex flex-wrap items-start justify-between gap-6">
           <div className="min-w-0">
             {subject ? (
               <span className="mb-1.5 block text-[12.5px] font-medium text-accent">
                 {subject}
               </span>
             ) : null}
-            <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-gray-900">
-              {exam.title}
-            </h1>
+            <h1 className="text-[28px] leading-tight text-gray-900">{exam.title}</h1>
             <p className="mt-1.5 text-sm text-gray-500">
               {["Live monitoring and results", ...facts].join(", ")}
             </p>
@@ -261,6 +246,13 @@ export default async function MonitorPage({
           </div>
         </header>
 
+        <ExamTabs
+          examId={exam.id}
+          current="live"
+          questionCount={(questions ?? []).length}
+          monitorReady
+        />
+
         <LiveMonitor
           examId={exam.id}
           initialSessions={(sessions ?? []) as SessionRow[]}
@@ -275,9 +267,9 @@ export default async function MonitorPage({
           recordedSessions={[...new Set((recorded ?? []).map((r) => r.session_id))]}
         />
 
-        <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+        <section id="results" className="scroll-mt-6 overflow-hidden rounded-[14px] border border-gray-200 bg-white">
           <div className="border-b border-gray-100 px-6 py-5">
-            <h2 className="text-[17px] font-semibold tracking-tight text-gray-900">
+            <h2 className="text-[18px] text-gray-900">
               How each question went
             </h2>
             <p className="mt-1.25 max-w-[64ch] text-[13px] text-gray-500">

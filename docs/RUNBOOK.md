@@ -236,6 +236,32 @@ start that flags are measured against. Teachers watch them from the monitor
 
 ## Known issues
 
+### Supabase pauses an idle project
+
+On the free plan Supabase pauses a project after about a week without database
+activity, and a paused project takes the whole app down until it is restored from
+the dashboard (Project → **Restore project**). Two things keep it awake:
+
+1. **Vercel Cron**, the main one. `web/vercel.json` calls `/api/keep-alive` every day
+   at 02:00 Manila time, and that route asks the database one small question. Vercel
+   only runs crons for the **production** deployment, so it starts working once this
+   is on `master`. Optional: set a `CRON_SECRET` environment variable in Vercel and
+   the route turns away any caller that does not carry it.
+2. **The GitHub health check**, as a backup, which reads the database every 30
+   minutes.
+
+Check it by hand at any time: open `<app url>/api/keep-alive`. `{"ok":true,…}` means
+the database answered. To see the scheduled runs: Vercel → the project →
+**Settings → Cron Jobs**.
+
+### GitHub turns scheduled workflows off after 60 quiet days
+
+GitHub disables scheduled workflows in a repository with no commits for 60 days. It
+happened on 24 November 2026: both workflows show `disabled_inactivity` and nothing
+says so anywhere else. Re-enable them with `gh workflow enable "Health check"` and
+`gh workflow enable "Scheduled backup"`, or from the Actions tab. This is why the
+keep-alive above runs on Vercel, which has no such rule.
+
 ### GitHub Actions jobs do not start — account locked
 
 Runs end almost immediately with:

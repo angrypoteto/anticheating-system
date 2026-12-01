@@ -326,10 +326,6 @@ export function Landing() {
                 Lockdown exams, live proctoring and question sets drafted from
                 your own lesson files, with a record that holds up afterwards.
               </p>
-              <p className="mt-4 text-[12.5px] leading-relaxed text-gray-400">
-                Built as a System Administration project. It is run for one
-                school, not sold as a service.
-              </p>
             </div>
 
             <FooterColumn title="Get started">
@@ -356,9 +352,9 @@ export function Landing() {
             </FooterColumn>
           </div>
 
-          <div className="mt-12 flex flex-col gap-4 border-t border-white/12 pt-7 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-12 flex flex-col items-center gap-2 border-t border-white/12 pt-7 text-center">
             <p className="text-[12.5px] text-gray-400">
-              &copy; {YEAR} Proctorly, BSIT 4C Group 2
+              &copy; {YEAR} Proctorly
             </p>
             <p className="text-[12.5px] text-gray-400">
               Detects and escalates in the browser; it does not physically

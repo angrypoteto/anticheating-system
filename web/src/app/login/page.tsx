@@ -48,7 +48,7 @@ export default async function LoginPage({
             {error === "already_registered"
               ? "You already have an account with that Google address. Sign in below — the same button will do it."
               : error === "disabled"
-              ? "That account is not active. If you have just registered, your address may be outside the addresses this school accepts — ask your teacher."
+              ? "That account is not active. If you have just registered, your address may be outside the ones allowed to register — ask your teacher."
               : error === "missing_code"
                 ? "Google did not complete the sign-in. Please try again."
                 : error}

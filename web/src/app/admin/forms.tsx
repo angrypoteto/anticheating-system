@@ -134,7 +134,7 @@ export function CreateSectionForm({
           <input
             id="name"
             name="name"
-            placeholder="BSIT 4C"
+            placeholder="Section A"
             required
             className={field}
           />

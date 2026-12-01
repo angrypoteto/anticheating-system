@@ -104,7 +104,7 @@ export default async function WelcomePage({
     >
       {nothingToPick && !missing.name ? (
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          Your school has not set up any sections yet. Ask your teacher to add
+          No sections have been set up yet. Ask your teacher to add
           you, and your exams will appear here once they have.
         </p>
       ) : (

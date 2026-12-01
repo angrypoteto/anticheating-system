@@ -185,13 +185,13 @@ export function SettingsForm({ settings }: { settings: Settings }) {
             id="allowedEmailDomains"
             name="allowedEmailDomains"
             defaultValue={settings.allowed_email_domains}
-            placeholder="students.school.edu.ph, school.edu.ph"
+            placeholder="students.example.edu, example.edu"
             className={field}
           />
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
             Comma-separated. Leave blank to accept any address. With Google
             sign-in switched on, anyone with a Gmail account can reach the
-            registration page, so this is what keeps registration to your school:
+            registration page, so this is what keeps registration to your own people:
             an address outside the list gets an account that stays disabled until
             an administrator enables it.
           </p>

@@ -65,7 +65,7 @@ export function AuthShell({
         </div>
 
         <p className="text-[12.5px] text-gray-400">
-          A System Administration project by BSIT 4C, Group 2
+          Monitored online exams, from the first question to the last mark.
         </p>
       </section>
 

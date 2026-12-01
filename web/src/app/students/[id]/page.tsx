@@ -150,7 +150,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
               sittings.length > handedIn.length
                 ? `${sittings.length - handedIn.length} still in progress`
                 : me.role === "ADMIN"
-                  ? "Across the school"
+                  ? "Across every class"
                   : "Of yours"
             }
           />

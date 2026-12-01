@@ -22,7 +22,7 @@ export function SignupForm({
       {next ? <input type="hidden" name="next" value={next} /> : null}
       <div>
         <label htmlFor="email" className={authLabel}>
-          School email
+          Email
         </label>
         <input
           id="email"

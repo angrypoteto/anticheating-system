@@ -85,7 +85,7 @@ export default async function TeacherOverview() {
                 label: "Make my first class",
                 title: "Make a class",
                 detail:
-                  "A class is a subject and a section together — System Architecture for BSIT 4C. Students join it with its code, and every exam you publish reaches whoever is on it.",
+                  "A class is a subject and a section together — Biology for Section A. Students join it with its code, and every exam you publish reaches whoever is on it.",
               }
             : {
                 href: "/teacher/exams/new",

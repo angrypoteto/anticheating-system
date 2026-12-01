@@ -166,7 +166,7 @@ export default async function AdminOverview() {
         slots={[
           {
             label: "Sitting now",
-            says: "Every student on a paper across the school, and the ones who have left the window.",
+            says: "Every student on a paper across every class, and the ones who have left the window.",
           },
           {
             label: "Open flags",

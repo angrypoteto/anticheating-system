@@ -37,14 +37,68 @@ const STATUS_WORD: Record<string, string> = {
  * a search nobody runs.
  */
 export function CommandPalette({
-  onClose,
+  onClose: close,
   destinations,
+  origin = null,
 }: {
   onClose: () => void;
   destinations: Destination[];
+  /**
+   * Where the box opens from: the search button in the sidebar. It grows out
+   * of that spot and glides to the middle of the screen, and shrinks back
+   * into it on the way out. Without one it fades in where it stands.
+   */
+  origin?: DOMRect | null;
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
+  const closing = useRef(false);
+
+  // The transform that puts the open box exactly over the button it came from.
+  const fromOrigin = () => {
+    const el = box.current;
+    if (!el || !origin) return null;
+    const to = el.getBoundingClientRect();
+    return `translate(${origin.left - to.left}px, ${origin.top - to.top}px) scale(${origin.width / to.width}, ${origin.height / to.height})`;
+  };
+  const still = () =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+  // Open: from the button to the middle.
+  useEffect(() => {
+    const el = box.current;
+    const start = fromOrigin();
+    if (!el || !start || still()) return;
+    el.animate(
+      [
+        { transform: start, opacity: 0.5, borderRadius: "10px" },
+        { transform: "none", opacity: 1, borderRadius: "14px" },
+      ],
+      { duration: 420, easing: EASE },
+    );
+    // Measured once, on opening; the origin does not change while it is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Close: back into the button, then unmount.
+  const onClose = () => {
+    if (closing.current) return;
+    closing.current = true;
+    const el = box.current;
+    const end = fromOrigin();
+    if (!el || !end || still()) return close();
+    backdrop.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: EASE, fill: "forwards" });
+    el.animate(
+      [
+        { transform: "none", opacity: 1 },
+        { transform: end, opacity: 0 },
+      ],
+      { duration: 280, easing: EASE, fill: "forwards" },
+    ).onfinish = () => close();
+  };
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [records, setRecords] = useState<Item[] | null>(null);
@@ -116,7 +170,8 @@ export function CommandPalette({
 
   const go = (item: Item | undefined) => {
     if (!item) return;
-    onClose();
+    // Going somewhere: no need to fly back first.
+    close();
     router.push(item.href);
   };
 
@@ -138,6 +193,7 @@ export function CommandPalette({
 
   return (
     <div
+      ref={backdrop}
       // The page behind goes soft and a little darker, so the search box is
       // the one sharp thing on screen.
       className="animate-fade-in fixed inset-0 z-50 flex items-start justify-center bg-gray-900/25 px-4 pt-[12vh] backdrop-blur-md"
@@ -146,10 +202,14 @@ export function CommandPalette({
       }}
     >
       <div
+        ref={box}
         role="dialog"
         aria-modal="true"
         aria-label="Search"
-        className="animate-pop-in w-full max-w-xl overflow-hidden rounded-[14px] border border-gray-200 bg-white shadow-[0_24px_48px_-16px_rgba(14,17,22,0.35)]"
+        // Transforms are measured from the top-left corner, the same corner the
+        // button's position is measured from.
+        style={{ transformOrigin: "top left" }}
+        className={`${origin ? "" : "animate-pop-in "}w-full max-w-xl overflow-hidden rounded-[14px] border border-gray-200 bg-white shadow-[0_24px_48px_-16px_rgba(14,17,22,0.35)]`}
       >
         <div className="flex items-center gap-2.5 border-b border-gray-100 px-4">
           <Search className="h-4.5 w-4.5 shrink-0 text-gray-500" aria-hidden />

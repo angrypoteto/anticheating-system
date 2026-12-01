@@ -77,11 +77,21 @@ export function ConsoleNav({
    * know the shortcut.
    */
   const [searching, setSearching] = useState(false);
+  // Where the box should grow from: the search button, when it is on screen.
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const [origin, setOrigin] = useState<DOMRect | null>(null);
+  const openSearch = () => {
+    const r = searchButton.current?.getBoundingClientRect();
+    setOrigin(r && r.width > 0 && r.height > 0 ? r : null);
+    setSearching(true);
+  };
   useEffect(() => {
     if (!search) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        const r = searchButton.current?.getBoundingClientRect();
+        setOrigin(r && r.width > 0 && r.height > 0 ? r : null);
         setSearching((s) => !s);
       }
     };
@@ -186,8 +196,9 @@ export function ConsoleNav({
         <div className={`flex flex-col gap-2.5 ${search || newExamHref ? "" : "hidden"}`}>
           {search ? (
           <button
+            ref={searchButton}
             type="button"
-            onClick={() => setSearching(true)}
+            onClick={openSearch}
             aria-label="Search exams, students and pages"
             className="flex h-10 items-center gap-2 rounded-[10px] border border-gray-200 bg-gray-50 px-2.5 text-left text-[13.5px] text-gray-500 hover:border-gray-300 hover:text-gray-700"
           >
@@ -315,7 +326,7 @@ export function ConsoleNav({
       </details>
 
       {searching ? (
-        <CommandPalette onClose={() => setSearching(false)} destinations={destinations} />
+        <CommandPalette onClose={() => setSearching(false)} destinations={destinations} origin={origin} />
       ) : null}
     </aside>
   );

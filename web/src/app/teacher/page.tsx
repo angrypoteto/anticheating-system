@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AlertTriangle, CheckCircle2, FileText, Radio, TrendingDown, type LucideIcon } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { classesEnabled } from "@/lib/settings";
@@ -10,10 +11,7 @@ import {
   CardLink,
   Empty,
   FactRow,
-  ListRow,
-  PageHeader,
   Pill,
-  PrimaryAction,
   Stat,
   Stats,
 } from "@/app/admin/ui";
@@ -222,19 +220,23 @@ export default async function TeacherOverview() {
   }));
 
   const openFlagCount = (openFlags ?? []).length;
-  const alerts: { text: string; href: string; action: string }[] = [];
+  const alerts: { text: string; href: string; action: string; icon: LucideIcon; tone: keyof typeof ALERT_TONE }[] = [];
   if (live.length) {
     alerts.push({
       text: `${live.length} student${live.length === 1 ? " is" : "s are"} sitting an exam right now`,
       href: "/teacher/exams",
       action: "Watch",
+      icon: Radio,
+      tone: "live",
     });
   }
   if (openFlagCount) {
     alerts.push({
-      text: `${openFlagCount} flag${openFlagCount === 1 ? "" : "s"} raised and not yet resolved`,
+      text: `${openFlagCount} warning${openFlagCount === 1 ? "" : "s"} not yet looked at`,
       href: "/teacher/students",
       action: "Review",
+      icon: AlertTriangle,
+      tone: "warn",
     });
   }
   if (atRisk) {
@@ -242,6 +244,8 @@ export default async function TeacherOverview() {
       text: `${atRisk} student${atRisk === 1 ? " is" : "s are"} at risk of failing`,
       href: "/teacher/students",
       action: "See who",
+      icon: TrendingDown,
+      tone: "risk",
     });
   }
   if (drafts.length) {
@@ -249,21 +253,107 @@ export default async function TeacherOverview() {
       text: `${drafts.length} exam${drafts.length === 1 ? "" : "s"} still in draft, so students cannot see ${drafts.length === 1 ? "it" : "them"}`,
       href: "/teacher/exams",
       action: "Open drafts",
+      icon: FileText,
+      tone: "draft",
     });
   }
 
   const recent = published
     .slice()
     .sort((a, b) => String(b.published_at ?? "").localeCompare(String(a.published_at ?? "")))
-    .slice(0, 5);
+    .slice(0, 5)
+    .map((e) => {
+      const sat = (sessions ?? []).filter((x) => x.exam_id === e.id);
+      const scored = sat.filter((x) => x.status !== "IN_PROGRESS" && x.score != null);
+      return {
+        ...e,
+        sat: sat.length,
+        sitting: sat.filter((x) => x.status === "IN_PROGRESS").length,
+        average: scored.length
+          ? Math.round(scored.reduce((n, x) => n + Number(x.score ?? 0), 0) / scored.length)
+          : null,
+      };
+    });
+
+  // --- live now -------------------------------------------------------------
+  // The paper most people are sitting this minute, for the banner at the top.
+  // No banner at all when nobody is sitting: an empty "Sitting now" panel was
+  // the largest thing on the page and said nothing.
+  const sittingPer = new Map<string, number>();
+  for (const s of live) sittingPer.set(s.exam_id, (sittingPer.get(s.exam_id) ?? 0) + 1);
+  const liveExamId = [...sittingPer.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const liveExam = liveExamId
+    ? {
+        id: liveExamId,
+        title: examTitle.get(liveExamId) ?? "An exam",
+        sitting: sittingPer.get(liveExamId) ?? 0,
+        handedIn: (sessions ?? []).filter((x) => x.exam_id === liveExamId && x.status !== "IN_PROGRESS").length,
+        flagged: live.filter((x) => x.exam_id === liveExamId && (flagsOn.get(x.id) ?? 0) > 0).length,
+        otherPapers: sittingPer.size - 1,
+      }
+    : null;
+
+  const firstName = (me.full_name ?? "").trim().split(/\s+/)[0];
+  const today = new Date().toLocaleDateString("en-PH", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "Asia/Manila",
+  });
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Overview"
-        subtitle="Your exams and the people sitting them."
-        action={<PrimaryAction href="/teacher/exams/new">Generate an exam</PrimaryAction>}
-      />
+      <header>
+        <p className="text-[13px] text-gray-500">{today}</p>
+        <h1 className="mt-1 text-[28px] leading-tight text-gray-900">
+          {firstName ? `Welcome back, ${firstName}` : "Welcome back"}
+        </h1>
+      </header>
+
+      {liveExam ? (
+        <section
+          aria-label="Live now"
+          className="flex flex-wrap items-center gap-x-8 gap-y-4 rounded-[14px] bg-gray-900 px-6 py-5 text-white"
+        >
+          <span className="flex items-center gap-2 text-[13px] font-semibold text-green-300">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-60" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-green-400" />
+            </span>
+            Live now
+          </span>
+          <div className="min-w-0 flex-[1_1_220px]">
+            <p className="truncate font-serif text-[19px]">{liveExam.title}</p>
+            <p className="text-[13px] text-gray-400">
+              {liveExam.otherPapers
+                ? `and ${liveExam.otherPapers} other paper${liveExam.otherPapers === 1 ? "" : "s"} open`
+                : "Updates as it happens"}
+            </p>
+          </div>
+          <dl className="flex gap-7 text-[13px] text-gray-400">
+            <div>
+              <dd className="text-[22px] font-semibold tabular-nums text-white">{liveExam.sitting}</dd>
+              <dt>sitting</dt>
+            </div>
+            <div>
+              <dd className="text-[22px] font-semibold tabular-nums text-white">{liveExam.handedIn}</dd>
+              <dt>handed in</dt>
+            </div>
+            <div>
+              <dd className={`text-[22px] font-semibold tabular-nums ${liveExam.flagged ? "text-amber-300" : "text-white"}`}>
+                {liveExam.flagged}
+              </dd>
+              <dt>need attention</dt>
+            </div>
+          </dl>
+          <Link
+            href={`/exams/${liveExam.id}/monitor`}
+            className="inline-flex h-10 items-center rounded-[10px] bg-white px-4 text-sm font-semibold whitespace-nowrap text-gray-900 hover:bg-gray-100"
+          >
+            Open live monitor
+          </Link>
+        </section>
+      ) : null}
 
       <Stats>
         <Stat
@@ -280,174 +370,190 @@ export default async function TeacherOverview() {
               : "Nobody is in a paper"
           }
         />
-        <Stat label="Submitted in the last day" value={String(submittedToday.length)} />
+        <Stat label="Handed in today" value={String(submittedToday.length)} note="In the last 24 hours" />
         <Stat
-          label="Open flags"
+          label="Open warnings"
           value={String(openFlagCount)}
           tone={openFlagCount ? "warn" : "plain"}
+          note={openFlagCount ? "Not yet set aside" : "All clear"}
         />
       </Stats>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        <Card
-          title="Sitting now"
-          flush
-          action={<CardLink href="/teacher/exams">Exams &amp; quizzes</CardLink>}
-        >
-          {sittingRows.length ? (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-left text-[13.5px]">
-                <thead className="text-[12.5px] text-gray-400">
-                  <tr className="border-b border-gray-100">
-                    <th className="px-5 py-2.5 font-medium">Student</th>
-                    <th className="px-3 py-2.5 font-medium">Progress</th>
-                    <th className="px-3 py-2.5 font-medium">Time</th>
-                    <th className="px-5 py-2.5 font-medium">Warnings</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sittingRows.map((r) => (
-                    <tr key={r.id} className="border-b border-gray-100 last:border-b-0">
-                      <td className="px-5 py-2.5">
-                        <Link
-                          href={`/exams/${r.examId}/monitor?from=list`}
-                          className="block font-medium text-gray-900 hover:underline hover:underline-offset-[3px]"
-                        >
-                          {r.name}
-                        </Link>
-                        <span className="block text-[12.5px] text-gray-400">{r.exam}</span>
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <span className="flex items-center gap-2.5">
-                          <span className="flex h-1 w-24 overflow-hidden rounded-full bg-gray-100">
-                            <span
-                              className="rounded-full bg-gray-900"
-                              style={{ width: `${r.of ? Math.min(100, (r.answered / r.of) * 100) : 0}%` }}
-                            />
-                          </span>
-                          <span className="tabular-nums text-gray-500">
-                            {r.answered} of {r.of || "?"}
-                          </span>
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 tabular-nums text-gray-500">
-                        {r.minutes == null ? "—" : `${r.minutes} min`}
-                      </td>
-                      <td className="px-5 py-2.5">
-                        {r.flags ? (
-                          <Pill tone="warn">
-                            {r.flags} open
-                          </Pill>
-                        ) : (
-                          <span className="text-gray-400">None</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+        <Card title="Needs your attention" hint={alerts.length ? `${alerts.length} to look at` : undefined} flush>
+          {alerts.length ? (
+            <ul>
+              {alerts.map((a) => (
+                <li key={a.text} className="border-b border-gray-100 last:border-b-0">
+                  <Link href={a.href} className="flex items-center gap-3.5 px-5 py-3.5 hover:bg-gray-50">
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${ALERT_TONE[a.tone]}`}>
+                      <a.icon className="h-4.5 w-4.5" strokeWidth={2} aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1 text-[14px] font-medium text-gray-900">{a.text}</span>
+                    <span className="shrink-0 text-[13px] font-semibold whitespace-nowrap text-teal-700">{a.action}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <Empty>Nobody is sitting one of your exams right now.</Empty>
+            <div className="flex items-center gap-3.5 px-5 py-5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-green-50 text-green-700">
+                <CheckCircle2 className="h-4.5 w-4.5" aria-hidden />
+              </span>
+              <span className="text-[14px] text-gray-600">Nothing needs your attention right now.</span>
+            </div>
           )}
         </Card>
 
-        <div className="space-y-5">
-          <Card title="Needs attention" flush>
-            {alerts.length ? (
-              <ul>
-                {alerts.map((a) => (
-                  <li
-                    key={a.text}
-                    className="flex items-baseline justify-between gap-4 border-b border-gray-100 px-5 py-3 text-[13.5px] text-gray-900 last:border-b-0"
-                  >
-                    <span>{a.text}</span>
-                    <CardLink href={a.href}>{a.action}</CardLink>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Empty>Nothing needs your attention right now.</Empty>
-            )}
-          </Card>
-
-          <Card
-            title="Your students"
-            hint={`${roll.length} in total`}
-            flush
-            action={<CardLink href="/teacher/students">Open the report</CardLink>}
-          >
-            <FactRow label="At risk of failing">
-              <span
-                className={`font-semibold tabular-nums ${atRisk ? "text-amber-800" : "text-gray-900"}`}
-              >
-                {atRisk}
-              </span>
-            </FactRow>
-            <FactRow label="Not yet examined">
-              <span className="font-semibold tabular-nums">{notExamined}</span>
-            </FactRow>
-            <FactRow label="Sitting an exam now">
-              <span className="font-semibold tabular-nums">{live.length}</span>
-            </FactRow>
-          </Card>
-        </div>
+        <Card
+          title="Your students"
+          hint={`${roll.length} in total`}
+          flush
+          action={<CardLink href="/teacher/students">Open the report</CardLink>}
+        >
+          <FactRow label="At risk of failing">
+            <span className={`font-semibold tabular-nums ${atRisk ? "text-amber-800" : "text-gray-900"}`}>{atRisk}</span>
+          </FactRow>
+          <FactRow label="Not yet examined">
+            <span className="font-semibold tabular-nums">{notExamined}</span>
+          </FactRow>
+          <FactRow label="Sitting an exam now">
+            <span className="font-semibold tabular-nums">{live.length}</span>
+          </FactRow>
+        </Card>
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        {useClasses && classRows.length ? (
-          <Card
-            title="Where each class stands"
-            hint="Whether each student has finished, is sitting an exam now, or has not started."
-          >
-            <ClassProgressChart rows={classRows} />
-          </Card>
-        ) : null}
+      {sittingRows.length ? (
+        <Card
+          title="Sitting now"
+          hint="Longest in first"
+          flush
+          action={liveExam ? <CardLink href={`/exams/${liveExam.id}/monitor`}>Live monitor</CardLink> : undefined}
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-[13.5px]">
+              <thead className="text-[12.5px] text-gray-400">
+                <tr className="border-b border-gray-100">
+                  <th className="px-5 py-2.5 font-medium">Student</th>
+                  <th className="px-3 py-2.5 font-medium">Progress</th>
+                  <th className="px-3 py-2.5 font-medium">Time</th>
+                  <th className="px-5 py-2.5 font-medium">Warnings</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sittingRows.map((r) => (
+                  <tr key={r.id} className="border-b border-gray-100 last:border-b-0">
+                    <td className="px-5 py-2.5">
+                      <Link href={`/exams/${r.examId}/monitor`} className="block font-medium text-gray-900 hover:text-teal-700">
+                        {r.name}
+                      </Link>
+                      <span className="block text-[12.5px] text-gray-400">{r.exam}</span>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span className="flex items-center gap-2.5">
+                        <span className="flex h-1.5 w-24 overflow-hidden rounded-full bg-gray-100">
+                          <span
+                            className="rounded-full bg-gray-900"
+                            style={{ width: `${r.of ? Math.min(100, (r.answered / r.of) * 100) : 0}%` }}
+                          />
+                        </span>
+                        <span className="tabular-nums text-gray-500">
+                          {r.answered} of {r.of || "?"}
+                        </span>
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5 tabular-nums text-gray-500">
+                      {r.minutes == null ? "—" : `${r.minutes} min`}
+                    </td>
+                    <td className="px-5 py-2.5">
+                      {r.flags ? <Pill tone="warn">{r.flags} open</Pill> : <span className="text-gray-400">None</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      ) : null}
 
+      <div
+        className={`grid items-start gap-5 ${
+          useClasses && classRows.length ? "lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]" : ""
+        }`}
+      >
         <Card
           title="Recently published"
           flush
           action={<CardLink href="/teacher/exams">All exams &amp; quizzes</CardLink>}
         >
           {recent.length ? (
-            <div>
-              {recent.map((e) => {
-                // Closed papers are a record, not something to watch.
-                const closed = hasPassed(e.closes_at);
-                return (
-                  <ListRow
-                    key={e.id}
-                    title={
-                      <Link href={`/exams/${e.id}`} className="hover:underline hover:underline-offset-[3px]">
-                        {e.title}
-                      </Link>
-                    }
-                    detail={`Published ${publishedOn(e.published_at)}, ${closed ? "closed" : "open"}`}
-                  >
-                    <CardLink href={`/exams/${e.id}/monitor?from=list`}>
-                      {closed ? "Records" : "Watch live"}
-                    </CardLink>
-                  </ListRow>
-                );
-              })}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[520px] text-left text-[13.5px]">
+                <thead className="text-[12.5px] text-gray-400">
+                  <tr className="border-b border-gray-100">
+                    <th className="px-5 py-2.5 font-medium">Exam</th>
+                    <th className="px-3 py-2.5 font-medium">Status</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Sat</th>
+                    <th className="px-5 py-2.5 text-right font-medium">Average</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recent.map((e) => {
+                    // Closed papers are a record, not something to watch.
+                    const closed = hasPassed(e.closes_at);
+                    return (
+                      <tr key={e.id} className="border-b border-gray-100 last:border-b-0">
+                        <td className="px-5 py-3">
+                          <Link href={`/exams/${e.id}`} className="block font-medium text-gray-900 hover:text-teal-700">
+                            {e.title}
+                          </Link>
+                          <span className="block text-[12.5px] text-gray-400">Published {publishedOn(e.published_at)}</span>
+                        </td>
+                        <td className="px-3 py-3">
+                          {e.sitting ? (
+                            <Pill tone="good" dot>Live</Pill>
+                          ) : closed ? (
+                            <Pill tone="muted">Closed</Pill>
+                          ) : (
+                            <Pill tone="brand">Open</Pill>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-right tabular-nums text-gray-900">{e.sat}</td>
+                        <td className="px-5 py-3 text-right tabular-nums text-gray-900">
+                          {e.average == null ? <span className="text-gray-400">—</span> : `${e.average}%`}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           ) : (
             <Empty>
               Nothing published yet.{" "}
-              <Link
-                href="/teacher/exams/new"
-                className="font-medium text-gray-900 underline decoration-gray-300 underline-offset-[3px]"
-              >
-                Generate one
+              <Link href="/teacher/exams/new" className="font-semibold text-teal-700 hover:text-teal-800">
+                Make your first exam
               </Link>
-              .
             </Empty>
           )}
         </Card>
+
+        {useClasses && classRows.length ? (
+          <Card title="Where each class stands" hint="Finished, sitting now, or not started.">
+            <ClassProgressChart rows={classRows} />
+          </Card>
+        ) : null}
       </div>
     </div>
   );
 }
+
+const ALERT_TONE = {
+  live: "bg-green-50 text-green-700",
+  warn: "bg-red-50 text-red-700",
+  risk: "bg-amber-50 text-amber-800",
+  draft: "bg-gray-100 text-gray-600",
+} as const;
 
 /** Manila time, since that is where the exams are sat. */
 function publishedOn(iso: string | null) {
